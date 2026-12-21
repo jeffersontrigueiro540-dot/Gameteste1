@@ -1,0 +1,13 @@
+<resources>
+    <string name="control_purpose">Identifica a janela do jogo ou do teste, mostra o editor e converte seu teclado e mouse em toques enquanto o controle está ativo. Usa o Shizuku autorizado por você. Não registra texto, senhas, imagens ou histórico de teclas.</string>
+    <style name="Theme.Oryx" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:colorAccent">#FF4256</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:navigationBarColor">#000000</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>
