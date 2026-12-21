@@ -167,6 +167,7 @@ class MainActivity:Activity() {
 
     private fun sheet(title:String,content:LinearLayout.(Dialog)->Unit) {
         dialog?.dismiss()
+        binding=-1
         val d=Dialog(this)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val column=column().apply { setPadding(dp(20),dp(19),dp(20),dp(19)) }
@@ -181,7 +182,7 @@ class MainActivity:Activity() {
             setBackgroundDrawable(shape(PANEL,23,BORDER))
             setDimAmount(.74f)
         }
-        d.setOnDismissListener { binding=-1;if(dialog===d)dialog=null }
+        d.setOnDismissListener { if(dialog===d){ binding=-1;dialog=null } }
         d.setOnKeyListener { _,code,e ->
             if(binding<0 || code==KeyEvent.KEYCODE_BACK) false
             else {

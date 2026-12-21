@@ -13,6 +13,15 @@ android {
         versionCode = 1
         versionName = "0.1.0"
     }
+    buildTypes {
+        create("beta") {
+            initWith(getByName("release"))
+            isDebuggable = false
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
+    }
     buildFeatures { aidl = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

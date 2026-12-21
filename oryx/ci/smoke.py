@@ -75,7 +75,7 @@ def controls():
         p.wait(timeout=12)
 
 try:
-    print(adb("install","testing/oryx-debug.apk"))
+    print(adb("install","testing/oryx-0.1.0-beta.apk"))
     shell("am","start","-W","-n","dev.oryx.map/.MainActivity")
     time.sleep(1.4)
     check_activity("MainActivity")

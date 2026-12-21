@@ -221,9 +221,11 @@ class BoardActivity:Activity() {
         super.onCreate(state)
         window.setDecorFitsSystemWindows(false)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        window.insetsController?.apply {
-            systemBarsBehavior=WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsets.Type.systemBars())
+        window.decorView.post {
+            if(!isFinishing && !isDestroyed) window.insetsController?.apply {
+                systemBarsBehavior=WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsets.Type.systemBars())
+            }
         }
         val name=Profiles.selected(this)
         if(intent.getBooleanExtra(EDIT,false)) {
