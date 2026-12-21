@@ -156,7 +156,7 @@ class Board(c:Context,val map:ControlMap,val mode:BoardMode):View(c) {
                 circle(canvas,x,y,ring,(shade and 0xffffff) or 0x17_000000)
                 circle(canvas,x,y,ring,(shade and 0xffffff) or 0x71_000000,1.5f*s)
             }
-            if(i==0) {
+            if(i==0 && !edit) {
                 canvas.save()
                 for(n in 0..3) {
                     ink.color=shade; ink.strokeWidth=2*s; ink.strokeCap=Paint.Cap.ROUND
@@ -169,9 +169,9 @@ class Board(c:Context,val map:ControlMap,val mode:BoardMode):View(c) {
             circle(canvas,x,y,radius,if(held) MINT else if(i==1) RED else 0xe518171d.toInt())
             circle(canvas,x,y,radius,shade,1.8f*s)
             text(canvas,codes[i],x,y,min(19f*s,radius*2.65f/max(1,codes[i].length)),if(i==1 || held) Color.BLACK else WHITE)
-            if(!mini && (i==picked || (edit && i==0))) {
+            if(edit && (picked==-1 || i==picked)) {
                 val tag=Profiles.slots[i]
-                text(canvas,tag,x,y-radius-19*s,15*s,WHITE)
+                text(canvas,tag,x,(y-radius-16*s).coerceAtLeast(11*s),14f*s,WHITE)
             }
         }
         for(i in 0..31) if(touches.down(i)) {

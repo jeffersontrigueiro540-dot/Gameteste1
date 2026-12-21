@@ -12,7 +12,7 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <activity android:name=".BoardActivity" android:exported="false" android:screenOrientation="sensorLandscape" />
+        <activity android:name=".BoardActivity" android:configChanges="keyboard|keyboardHidden|navigation" android:exported="false" android:screenOrientation="sensorLandscape" />
         <service android:name=".MapperService" android:label="oryX • Controles"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true">
             <intent-filter>

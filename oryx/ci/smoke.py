@@ -15,10 +15,23 @@ def shot(name):
     time.sleep(.7)
     (out/(name+".png")).write_bytes(adb("exec-out","screencap","-p"))
 def coords(label):
-    for retry in range(3):
+    for retry in range(6):
         shell("uiautomator","dump","/sdcard/w.xml")
         xml=shell("cat","/sdcard/w.xml")
         root=ET.fromstring(xml)
+        texts=[n.get("text","") for n in root.iter()]
+        if "Viewing full screen" in texts and "Got it" in texts:
+            n=next(item for item in root.iter() if item.get("text")=="Got it")
+            l,t,r,b=map(int,re.findall(r"\d+",n.get("bounds")))
+            shell("input","tap",(l+r)//2,(t+b)//2)
+            time.sleep(1)
+            continue
+        if "Pixel Launcher isn't responding" in texts and "Wait" in texts:
+            n=next(item for item in root.iter() if item.get("text")=="Wait")
+            l,t,r,b=map(int,re.findall(r"\d+",n.get("bounds")))
+            shell("input","tap",(l+r)//2,(t+b)//2)
+            time.sleep(1)
+            continue
         for n in root.iter():
             if n.get("text","")==label:
                 l,t,r,b=map(int,re.findall(r"\d+",n.get("bounds")))
@@ -30,7 +43,7 @@ def click(label):
     p=coords(label)
     time.sleep(.5)
     shell("input","tap",*p)
-    time.sleep(.85)
+    time.sleep(1.4)
 def check_activity(s):
     line=[x for x in shell("dumpsys","activity","activities").splitlines() if "topResumedActivity" in x or "mResumedActivity" in x]
     print(line)
@@ -75,6 +88,10 @@ def controls():
         p.wait(timeout=12)
 
 try:
+    # Allow the launcher and package manager to settle before rotating.
+    shell("settings","put","secure","immersive_mode_confirmations","confirmed")
+    time.sleep(6)
+    print(adb("install","-g","testing/shizuku.apk"))
     print(adb("install","testing/oryx-0.1.0-beta.apk"))
     shell("am","start","-W","-n","dev.oryx.map/.MainActivity")
     time.sleep(1.4)
@@ -82,10 +99,21 @@ try:
     shot("01-home")
     click("Editar posições")
     check_activity("BoardActivity")
+    coords("Salvar")
     shot("02-editor")
     shell("input","swipe",355,750,460,710,350)
     click("Salvar")
+    shot("02-saved")
     check_activity("MainActivity")
+    # The remap smoke test is independent of the full-touch test.
+    click("Teclas e mouse")
+    click("Q")
+    shell("input","keyevent","KEYCODE_R")
+    time.sleep(.8)
+    coords("R")
+    shot("02-binding")
+    shell("input","keyevent","KEYCODE_BACK")
+    time.sleep(1)
     click("Testar")
     shot("03-options")
     point=coords("Teste completo")
@@ -96,7 +124,6 @@ try:
     click("Voltar")
     check_activity("MainActivity")
     print("OK: início, editor, botão Salvar e teste local.")
-    print(adb("install","testing/shizuku.apk"))
     shell("monkey","-p","moe.shizuku.privileged.api","1")
     time.sleep(3)
     shell("pm","grant","dev.oryx.map","moe.shizuku.manager.permission.API_V23")
@@ -109,12 +136,14 @@ try:
     shell("settings","put","secure","enabled_accessibility_services","dev.oryx.map/dev.oryx.map.MapperService")
     shell("settings","put","secure","accessibility_enabled","1")
     time.sleep(3)
+    print(shell("dumpsys","package","dev.oryx.map").split("runtime permissions:")[-1][:300])
     shot("05-permissions")
     shell("input","tap",*test)
     time.sleep(1)
     shell("input","tap",*point)
     time.sleep(4)
     shot("05-full")
+    print("Accessibility data",shell("dumpsys","accessibility")[:1800])
     check_activity("BoardActivity")
     controls()
     check_activity("BoardActivity")

@@ -141,7 +141,8 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
             val list=sets.valueAt(i)
             val win=list.firstOrNull { it.type==AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused && it.isActive } ?: continue
             if(list.any{it.type==AccessibilityWindowInfo.TYPE_INPUT_METHOD}) return null
-            if(win.getRoot(0)?.packageName?.toString()!=wanted) continue
+            val sameWindow = target?.id==win.id && target?.display==sets.keyAt(i)
+            if(!sameWindow && win.getRoot(0)?.packageName?.toString()!=wanted) continue
             val box=Rect()
             win.getBoundsInScreen(box)
             if(box.width()<100 || box.height()<100 || box.left<0 || box.top<0) return null
