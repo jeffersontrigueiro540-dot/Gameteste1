@@ -1,0 +1,127 @@
+"""Exercise the delivered APK on a disposable GitHub Actions AVD only."""
+import subprocess as sp
+import time, re, json, os, pathlib
+from xml.etree import ElementTree as ET
+if os.environ.get("GITHUB_ACTIONS") != "true":
+    raise SystemExit("Exclusivo para o emulador de CI.")
+out=pathlib.Path("testing/results")
+out.mkdir(exist_ok=True,parents=True)
+def adb(*a):
+    return sp.check_output(["adb",*map(str,a)],timeout=45)
+def shell(*a):
+    return adb("shell",*a).decode(errors="replace").strip()
+assert shell("getprop","ro.kernel.qemu")=="1" or shell("getprop","ro.boot.qemu")=="1"
+def shot(name):
+    time.sleep(.7)
+    (out/(name+".png")).write_bytes(adb("exec-out","screencap","-p"))
+def coords(label):
+    for retry in range(3):
+        shell("uiautomator","dump","/sdcard/w.xml")
+        xml=shell("cat","/sdcard/w.xml")
+        root=ET.fromstring(xml)
+        for n in root.iter():
+            if n.get("text","")==label:
+                l,t,r,b=map(int,re.findall(r"\d+",n.get("bounds")))
+                return ((l+r)//2,(t+b)//2)
+        time.sleep(1)
+    print([n.get("text") for n in root.iter() if n.get("text")])
+    raise AssertionError("Não encontrado "+label)
+def click(label):
+    p=coords(label)
+    time.sleep(.5)
+    shell("input","tap",*p)
+    time.sleep(.85)
+def check_activity(s):
+    line=[x for x in shell("dumpsys","activity","activities").splitlines() if "topResumedActivity" in x or "mResumedActivity" in x]
+    print(line)
+    assert any(s in x for x in line)
+def controls():
+    # Standard boot keyboard and 3-button mouse, presented to an empty AVD only.
+    devices=[
+        "05 01 09 06 a1 01 05 07 19 e0 29 e7 15 00 25 01 75 01 95 08 81 02 95 01 75 08 81 01 95 06 75 08 15 00 25 65 05 07 19 00 29 65 81 00 c0",
+        "05 01 09 02 a1 01 09 01 a1 00 05 09 19 01 29 03 15 00 25 01 95 03 75 01 81 02 95 01 75 05 81 01 05 01 09 30 09 31 15 81 25 7f 75 08 95 02 81 06 c0 c0"
+    ]
+    p=sp.Popen(["adb","shell","hid","-"],stdin=sp.PIPE)
+    def report(i,cmd,**kw):
+        p.stdin.write((json.dumps(dict(id=i,command=cmd,**kw))+"\n").encode())
+        p.stdin.flush()
+    def key(code):
+        report(1,"report",report=[0,0,code,0,0,0,0,0])
+    def mouse(code,x=0,y=0):
+        report(2,"report",report=[code,x,y])
+    try:
+        for i,d in enumerate(devices,1):
+            report(i,"register",name="Test device "+str(i),vid=4217,pid=1500+i,bus="usb",descriptor=list(bytes.fromhex(d)))
+        time.sleep(2)
+        key(65)  # F8
+        time.sleep(.14)
+        key(0)
+        time.sleep(1.5)
+        shot("06-activated")
+        key(26)  # W
+        time.sleep(.15)
+        mouse(0,45,40)
+        mouse(1,60,10)
+        for _ in range(8):
+            mouse(1,3,3)
+            time.sleep(.035)
+        shot("07-simultaneous")
+        mouse(0)
+        shot("08-walk")
+        key(0)
+        shot("09-released")
+    finally:
+        p.stdin.close()
+        p.wait(timeout=12)
+
+try:
+    print(adb("install","testing/oryx-debug.apk"))
+    shell("am","start","-W","-n","dev.oryx.map/.MainActivity")
+    time.sleep(1.4)
+    check_activity("MainActivity")
+    shot("01-home")
+    click("Editar posições")
+    check_activity("BoardActivity")
+    shot("02-editor")
+    shell("input","swipe",355,750,460,710,350)
+    click("Salvar")
+    check_activity("MainActivity")
+    click("Testar")
+    shot("03-options")
+    point=coords("Teste completo")
+    click("Teste local")
+    check_activity("BoardActivity")
+    shell("input","keyevent","KEYCODE_W")
+    shot("04-local")
+    click("Voltar")
+    check_activity("MainActivity")
+    print("OK: início, editor, botão Salvar e teste local.")
+    print(adb("install","testing/shizuku.apk"))
+    shell("monkey","-p","moe.shizuku.privileged.api","1")
+    time.sleep(3)
+    shell("pm","grant","dev.oryx.map","moe.shizuku.manager.permission.API_V23")
+    print(shell("sh","/sdcard/Android/data/moe.shizuku.privileged.api/start.sh"))
+    time.sleep(3)
+    shell("am","force-stop","dev.oryx.map")
+    shell("am","start","-W","-n","dev.oryx.map/.MainActivity")
+    time.sleep(1.4)
+    test=coords("Testar")
+    shell("settings","put","secure","enabled_accessibility_services","dev.oryx.map/dev.oryx.map.MapperService")
+    shell("settings","put","secure","accessibility_enabled","1")
+    time.sleep(3)
+    shot("05-permissions")
+    shell("input","tap",*test)
+    time.sleep(1)
+    shell("input","tap",*point)
+    time.sleep(4)
+    shot("05-full")
+    check_activity("BoardActivity")
+    controls()
+    check_activity("BoardActivity")
+finally:
+    shot("end")
+    logs=shell("logcat","-d","-t","1600")
+    lines=[s for s in logs.splitlines() if any(c in s for c in ["oryx","Shizuku","AndroidRuntime","FATAL EXCEPTION","InputDispatcher","AccessibilityService","Injecting"])]
+    (out/"avd.log").write_text("\n".join(lines))
+    print("\n".join(lines[-40:]))
+

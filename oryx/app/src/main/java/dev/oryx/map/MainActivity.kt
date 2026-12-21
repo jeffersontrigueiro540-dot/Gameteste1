@@ -73,7 +73,7 @@ class MainActivity:Activity() {
         val maxWidth=dp(if(wide) 1040 else 580)
         val wrap=FrameLayout(this)
         wrap.addView(page,FrameLayout.LayoutParams(MATCH,WRAP))
-        sc.addView(wrap,ScrollView.LayoutParams(MATCH,WRAP))
+        sc.addView(wrap,FrameLayout.LayoutParams(MATCH,WRAP))
         root.addView(sc,FrameLayout.LayoutParams(MATCH,MATCH,Gravity.CENTER_HORIZONTAL))
         root.addOnLayoutChangeListener { _,left,_,right,_,_,_,_,_ ->
             val limit=min(maxWidth,right-left-root.paddingLeft-root.paddingRight)
