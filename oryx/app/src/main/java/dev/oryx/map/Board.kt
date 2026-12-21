@@ -36,6 +36,15 @@ class Board(c:Context,val map:ControlMap,val mode:BoardMode):View(c) {
         }
     }
     override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int) {
+        // Android may temporarily lay out a zero-width preview on rotation or
+        // when a DeX window is being restored. Do not construct a zero-radius shader.
+        if(w<2 || h<2) {
+            scale=0f
+            grid=null
+            local=null
+            touches.clear()
+            return
+        }
         scale=min(w/740f,h/342f)
         grid=RadialGradient(.56f*w,.5f*h,w*.65f,0xff21151d.toInt(),0xff101014.toInt(),Shader.TileMode.CLAMP)
         if(mode==BoardMode.LOCAL && w>1 && h>1) {
@@ -80,6 +89,7 @@ class Board(c:Context,val map:ControlMap,val mode:BoardMode):View(c) {
         }
     }
     override fun onTouchEvent(e:MotionEvent):Boolean {
+        if(width<2 || height<2) return false
         if(mini) return super.onTouchEvent(e)
         if(edit) {
             when(e.actionMasked) {
