@@ -19,6 +19,7 @@ const val SELF = "dev.oryx.map"
 class TouchBridge : ITouch.Stub() {
     private var owner = -1
     private var target = -1
+    private var routed=false
     private var display = -1
     private var l=0
     private var t=0
@@ -98,7 +99,7 @@ class TouchBridge : ITouch.Stub() {
         val identity=Binder.clearCallingIdentity()
         try {
             val now=SystemClock.uptimeMillis()
-            stamp=time.coerceIn(maxOf(0L,now-500L,stamp.coerceAtMost(now)),now)
+            stamp=time.coerceIn(stamp.coerceAtMost(now),now)
             if(count==0) down=stamp
             for(i in 0 until n) {
                 props[i].id=ids[i]
@@ -125,15 +126,19 @@ class TouchBridge : ITouch.Stub() {
         val event=MotionEvent.obtain(down,time,action,count,props,coords,0,0,1f,1f,0,0,InputDevice.SOURCE_TOUCHSCREEN,0)
         return try {
             setDisplay.invoke(event,display)
-            // Wait for routing on edges only. Do not wait for a rendered frame.
-            val mode=if(action==MotionEvent.ACTION_MOVE) 0 else 1
-            submit.invoke(input,event,mode,target) as Boolean
+            // Confirm the destination on the first down. Then submit in order
+            // without waiting for the receiving thread on every edge. The OS
+            // still enforces the target UID on each individual event.
+            val verify=!routed && action==MotionEvent.ACTION_DOWN
+            val accepted=submit.invoke(input,event,if(verify) 1 else 0,target) as Boolean
+            if(accepted && verify) routed=true
+            accepted
         } finally { event.recycle() }
     }
     private fun reset() {
         if(count>0) runCatching { submitEvent(MotionEvent.ACTION_CANCEL,SystemClock.uptimeMillis()) }
         death?.let { d -> runCatching { token?.unlinkToDeath(d,0) } }
-        count=0; owner=-1; target=-1; display=-1; token=null; death=null; stamp=0
+        routed=false; count=0; owner=-1; target=-1; display=-1; token=null; death=null; stamp=0
     }
     @Synchronized override fun close() {
         if(Binder.getCallingUid()!=owner) return

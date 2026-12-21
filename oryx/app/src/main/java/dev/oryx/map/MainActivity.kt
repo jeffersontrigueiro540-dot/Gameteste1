@@ -337,13 +337,18 @@ class MainActivity:Activity() {
         },gap=8)
     }
     private fun latency()=sheet("Latência"){d->
-        put(label("Envio pelo oryX",16,WHITE,true))
+        put(label("Entrada até o oryX",16,WHITE,true))
+        note(Stats.summary(Stats.system))
+        put(label("Processamento do oryX",16,WHITE,true),gap=15)
+        note(Stats.summary(Stats.engine))
+        note("Da entrada no mapeador ao retorno do envio pelo Shizuku, incluindo a fila interna.")
+        put(label("Total até o envio",16,WHITE,true),gap=15)
         note(Stats.summary(Stats.sent))
-        note("Tempo do evento de entrada no Android até o retorno do envio pelo Shizuku. O sistema pode continuar processando o movimento.")
+        note("Desde o evento no Android. O sistema ainda pode estar entregando o toque.")
         put(label("Recebimento no teste",16,WHITE,true),gap=17)
         note(Stats.summary(Stats.received))
         note("Tempo até o toque chegar à tela de teste do oryX. Não mede o tempo do periférico, a imagem na tela ou o ping do jogo.")
-        note("As métricas usam até 256 amostras da sessão. P95 é o tempo que 95% delas não ultrapassaram.")
+        note("Últimas 256 amostras. P95 é o tempo que 95% delas não ultrapassaram.")
         put(btn("Iniciar teste completo",true){d.dismiss();launch(true)},gap=17)
     }
 }

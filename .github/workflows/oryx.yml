@@ -55,13 +55,15 @@ jobs:
           name: oryx-android
           path: testing
       - name: Preparar emulador descartável e Shizuku de teste
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           sudo chown "$USER" /dev/kvm
           cd testing
           sha256sum -c SHA256SUMS
-          url=$(curl -fsSL https://api.github.com/repos/RikkaApps/Shizuku/releases/tags/v13.5.4 | jq -er '.assets[] | select(.name|endswith(".apk")) | .browser_download_url' | head -1)
+          url=$(gh api repos/RikkaApps/Shizuku/releases/tags/v13.5.4 | jq -er '.assets[] | select(.name|endswith(".apk")) | .browser_download_url' | head -1)
           [[ "$url" == https://github.com/RikkaApps/Shizuku/releases/download/v13.5.4/* ]]
-          curl -fsSL "$url" -o shizuku.apk
+          curl --retry 3 -fsSL "$url" -o shizuku.apk
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35

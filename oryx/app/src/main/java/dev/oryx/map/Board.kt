@@ -128,6 +128,7 @@ class Board(c:Context,val map:ControlMap,val mode:BoardMode):View(c) {
         val s=scale
         if(s<=0f) return
         if(edit) canvas.drawColor(0x59000000)
+        else if(mode==BoardMode.LIVE) canvas.drawColor(0xff101014.toInt())
         else {
             ink.style=Paint.Style.FILL; ink.shader=grid; ink.alpha=255
             canvas.drawRect(0f,0f,w,h,ink); ink.shader=null
@@ -242,6 +243,7 @@ class BoardActivity:Activity() {
         })
         val label=label(if(liveMode) "Teste de toques" else "Teste local  ·  Use o teclado e o mouse",14,SILVER,true)
         label.gravity=Gravity.CENTER
+        if(liveMode) label.textSize=13f
         root.addView(label,FrameLayout.LayoutParams(MATCH,WRAP,Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM).apply {
             bottomMargin=dp(10)
         })
@@ -251,7 +253,6 @@ class BoardActivity:Activity() {
                 val arrival=Stats.received.snapshot()
                 label.text=if(submitted[0]==0L) "Aguardando comandos" else
                     "Envio  "+submitted[1]+" ms    ·    Recebimento  "+arrival[1]+" ms    ·    P95  "+arrival[2]+" ms"
-                label.textSize=13f
                 handler.postDelayed(this,500)
             }
         })

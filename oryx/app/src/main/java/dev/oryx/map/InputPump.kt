@@ -19,6 +19,7 @@ class InputPump(
         var x=0f
         var y=0f
         var stamp=0L
+        var arrived=0L
     }
     private val lock=Any()
     private val queue=ArrayDeque<Sample>()
@@ -28,11 +29,15 @@ class InputPump(
     private val worker=Handler.createAsync(thread.looper)
     private val closed=AtomicBoolean()
     private var posted=false
+    private var arrived=0L
     private val client=Binder()
     private val engine=PointerEngine(profile,area.left,area.top,area.width(),area.height()) { action,n,ids,x,y,time ->
         if(!closed.get()) {
             check(remote.frame(action,n,ids,x,y,time))
-            Stats.sent.add(time,SystemClock.uptimeMillis())
+            val done=SystemClock.uptimeMillis()
+            Stats.engine.add(arrived,done)
+            Stats.system.add(time,arrived)
+            Stats.sent.add(time,done)
         }
     }
     fun start() {
@@ -52,11 +57,12 @@ class InputPump(
     fun key(code:Int,down:Boolean,stamp:Long)=offer(false,code,down,0f,0f,stamp)
     fun mouse(x:Float,y:Float,buttons:Int,stamp:Long)=offer(true,buttons,false,x,y,stamp)
     private fun offer(mouse:Boolean,code:Int,down:Boolean,x:Float,y:Float,stamp:Long) {
+        val arrival=SystemClock.uptimeMillis()
         synchronized(lock) {
             if(closed.get()) return
             val last=queue.peekLast()
             if(mouse && last!=null && last.mouse && last.code==code && !last.down) {
-                last.x=x;last.y=y;last.stamp=stamp
+                last.x=x;last.y=y;last.stamp=stamp;last.arrived=arrival
                 return
             }
             if(queue.size>=96) {
@@ -66,7 +72,7 @@ class InputPump(
             val item=free.pollFirst()?:Sample()
             item.mouse=mouse; item.code=code; item.down=if(mouse) code!=previousMask else down
             if(mouse) previousMask=code
-            item.x=x; item.y=y; item.stamp=stamp
+            item.x=x; item.y=y; item.stamp=stamp; item.arrived=arrival
             queue.addLast(item)
             if(!posted) { posted=true; worker.post(drain) }
         }
@@ -80,6 +86,7 @@ class InputPump(
                     if(first==null) posted=false
                     first
                 } ?: break
+                arrived=s.arrived
                 if(s.mouse) engine.mouse(s.x,s.y,s.code,s.stamp) else engine.key(s.code,s.down,s.stamp)
                 synchronized(lock) { free.add(s) }
             }
@@ -101,9 +108,11 @@ class InputPump(
 }
 
 object Stats {
+    val engine=Latency()
+    val system=Latency()
     val sent=Latency()
     val received=Latency()
-    fun clear(){sent.reset();received.reset()}
+    fun clear(){engine.reset();system.reset();sent.reset();received.reset()}
     fun summary(meter:Latency):String {
         val (n,p50,p95)=meter.snapshot()
         return if(n==0L) "Aguardando comandos" else "Mediana ${p50} ms  ·  P95 ${p95} ms  ·  n=$n"

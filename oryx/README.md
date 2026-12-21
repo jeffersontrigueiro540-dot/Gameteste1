@@ -35,7 +35,9 @@ Os perfis salvam posições relativas à janela, teclas, sensibilidade e raios d
 
 ### Medição
 
-- **Envio pelo oryX** mede do horário do evento informado pelo Android ao retorno do envio pelo Shizuku. Movimentos são assíncronos. Entradas e saídas de dedos aguardam o resultado do roteamento.
+- **Entrada até o oryX** mede do horário do evento informado pelo Android à chegada na fila do mapeador.
+- **Processamento do oryX** mede da chegada à fila ao retorno da chamada ao Shizuku, incluindo o tempo na fila interna.
+- **Total até o envio** mede do evento no Android ao retorno da chamada ao Shizuku. O primeiro toque confirma a janela de destino. Os demais são enviados em ordem, sem esperar confirmação de cada um, e continuam restritos ao mesmo aplicativo. Um toque recusado de forma assíncrona pode não gerar alerta. As medianas de etapas diferentes não devem ser somadas.
 - **Recebimento no teste** mede até a chegada do toque à janela de teste. Não inclui o tempo que o periférico leva para informar o comando ao Android, a renderização da tela ou a rede do jogo. A resolução é de 1 ms.
 - Os dois medidores mostram a mediana e o percentil 95 das últimas 256 amostras desde o início de uma sessão. A latência abaixo de 10 ms é uma meta e precisa ser verificada no aparelho.
 - Para comparar periféricos, faça os mesmos movimentos por 30 segundos com cada conexão e compare os dois P95. Para medir o atraso até a imagem, filme junto o comando físico e a tela com uma câmera de alta velocidade.

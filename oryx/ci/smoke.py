@@ -36,8 +36,8 @@ def coords(label):
             shell("input","tap",(l+r)//2,(t+b)//2)
             time.sleep(1)
             continue
-        if "Pixel Launcher isn't responding" in texts and "Wait" in texts:
-            n=next(item for item in root.iter() if item.get("text")=="Wait")
+        if "Pixel Launcher isn't responding" in texts and "Close app" in texts:
+            n=next(item for item in root.iter() if item.get("text")=="Close app")
             l,t,r,b=map(int,re.findall(r"\d+",n.get("bounds")))
             shell("input","tap",(l+r)//2,(t+b)//2)
             time.sleep(1)
