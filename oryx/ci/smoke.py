@@ -14,6 +14,16 @@ assert shell("getprop","ro.kernel.qemu")=="1" or shell("getprop","ro.boot.qemu")
 def shot(name):
     time.sleep(.7)
     (out/(name+".png")).write_bytes(adb("exec-out","screencap","-p"))
+def lit():
+    # Count the test canvas's active-contact colour separately in each half.
+    import struct
+    raw=adb("exec-out","screencap")
+    w,h,fmt=struct.unpack("<III",raw[:12])
+    assert fmt in (1,2) and w>h
+    data=raw[-4*w*h:]
+    marker=bytes.fromhex("6be8b5ff")
+    return tuple(sum(data[4*(y*w+a):4*(y*w+b)].count(marker) for y in range(h))>1600
+                 for a,b in [(0,w//2),(w//2,w)])
 def coords(label):
     for retry in range(6):
         shell("uiautomator","dump","/sdcard/w.xml")
@@ -79,10 +89,33 @@ def controls():
             mouse(1,3,3)
             time.sleep(.035)
         shot("07-simultaneous")
+        both=lit()
         mouse(0)
         shot("08-walk")
+        walking=lit()
         key(0)
         shot("09-released")
+        released=lit()
+        print("Contatos ativos (movimento, mira)",both,walking,released)
+        # Repeat mixed, manual input samples in our own test view. No game on this AVD.
+        for n in range(60):
+            key([26,7,22,4][n%4])
+            time.sleep(.018)
+            mask=1 if n%3 else 2
+            mouse(mask)
+            for x,y in ((4,2),(2,4),(252,254),(254,252)):
+                time.sleep(.013)
+                mouse(mask,x,y)
+            mouse(0)
+            time.sleep(.012)
+            key(0)
+            time.sleep(.016)
+        shot("10-samples")
+        assert both==(True,True) and walking==(True,False) and released==(False,False) and lit()==(False,False)
+        key(65)
+        time.sleep(.08)
+        key(0)
+        shot("11-paused")
     finally:
         p.stdin.close()
         p.wait(timeout=12)
@@ -147,6 +180,19 @@ try:
     check_activity("BoardActivity")
     controls()
     check_activity("BoardActivity")
+    shell("input","keyevent","KEYCODE_BACK")
+    time.sleep(2)
+    check_activity("MainActivity")
+    click("Latência")
+    shot("12-stats")
+    shell("input","keyevent","KEYCODE_BACK")
+    time.sleep(1)
+    click("Samsung DeX")
+    shot("13-dex-profile")
+    click("Teclas e mouse")
+    coords("Q")
+    shot("14-dex-bindings")
+    print("OK: perfil DeX independente, posições, teclado e mouse.")
 finally:
     shot("end")
     logs=shell("logcat","-d","-t","1600")

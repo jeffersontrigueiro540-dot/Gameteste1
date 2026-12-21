@@ -54,5 +54,5 @@ Abra esta pasta no Android Studio ou use JDK 17, Gradle 8.11.1 e Android SDK 35 
 gradle :app:testBetaUnitTest :app:assembleBeta
 ```
 
-O fluxo do GitHub Actions executa os testes do motor e verifica a assinatura do APK. A etapa de emulador é exclusiva de uma máquina virtual descartável. Ela exercita o próprio app e não instala o Brawl Stars. Os artefatos de teste usam uma chave temporária da compilação. Na próxima atualização, uma mudança de chave pode exigir desinstalar a versão anterior, o que apaga os ajustes. Para manter atualizações, configure sua própria assinatura estável em ambiente privado.
+O fluxo do GitHub Actions executa os testes do motor e verifica a assinatura do APK. Em uma janela de teste própria, valida visualmente a sequência de contatos e registra amostras de envio e recebimento. A etapa de emulador é exclusiva de uma máquina virtual descartável. Ela exercita o próprio app e não instala o Brawl Stars. Os artefatos de teste usam uma chave temporária da compilação. Na próxima atualização, uma mudança de chave pode exigir desinstalar a versão anterior, o que apaga os ajustes. Para manter atualizações, configure sua própria assinatura estável em ambiente privado.
 

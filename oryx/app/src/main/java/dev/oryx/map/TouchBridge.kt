@@ -56,6 +56,9 @@ class TouchBridge : ITouch.Stub() {
             if(wanted<10000) return 2
             if(screen<0 || left !in 0..32767 || top !in 0..32767 || width !in 2..32768 || height !in 2..32768) return 3
             if(input==null || submit.parameterCount!=3 || setDisplay.parameterCount!=1) return 4
+            // Resolve event creation and display routing before the first command.
+            val warm=MotionEvent.obtain(0L,0L,MotionEvent.ACTION_CANCEL,0f,0f,0)
+            try { setDisplay.invoke(warm,screen) } finally { warm.recycle() }
             val onDeath=IBinder.DeathRecipient {
                 synchronized(this@TouchBridge) { if(token===client) reset() }
             }

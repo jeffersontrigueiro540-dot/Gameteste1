@@ -25,7 +25,7 @@ class InputPump(
     private val free=ArrayDeque<Sample>()
     private val main=Handler(Looper.getMainLooper())
     private val thread=HandlerThread("oryX-input", Process.THREAD_PRIORITY_DISPLAY).apply { start() }
-    private val worker=Handler(thread.looper)
+    private val worker=Handler.createAsync(thread.looper)
     private val closed=AtomicBoolean()
     private var posted=false
     private val client=Binder()

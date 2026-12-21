@@ -247,7 +247,11 @@ class BoardActivity:Activity() {
         })
         if(liveMode) handler.post(object:Runnable {
             override fun run(){
-                label.text="Até o teste  ·  "+Stats.summary(Stats.received)
+                val submitted=Stats.sent.snapshot()
+                val arrival=Stats.received.snapshot()
+                label.text=if(submitted[0]==0L) "Aguardando comandos" else
+                    "Envio  "+submitted[1]+" ms    ·    Recebimento  "+arrival[1]+" ms    ·    P95  "+arrival[2]+" ms"
+                label.textSize=13f
                 handler.postDelayed(this,500)
             }
         })
