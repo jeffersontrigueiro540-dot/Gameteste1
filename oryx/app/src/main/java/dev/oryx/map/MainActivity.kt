@@ -245,6 +245,12 @@ class MainActivity:Activity() {
         val intent=if(lab) Intent(this,BoardActivity::class.java).putExtra(BoardActivity.LIVE,true)
             else packageManager.getLaunchIntentForPackage(GAME)
         if(intent==null){hint("Brawl Stars não está instalado neste perfil.");return}
+        if(lab) {
+            // The lab controls its own lifecycle. Let the landscape activity
+            // take focus first so the main screen cannot be mistaken for it.
+            startActivity(intent)
+            return
+        }
         fun open(){
             hint("Aguarde o painel. F8 ativa ou pausa o mapeamento.")
             service.startSession(lab){
@@ -253,7 +259,6 @@ class MainActivity:Activity() {
                 } else service.end()
             }
         }
-        if(lab) {open();return}
         sheet("Antes de abrir o jogo"){d->
             note("Mapeadores externos podem contrariar as regras da Supercell e colocar sua conta em risco. A compatibilidade com o jogo não foi confirmada.")
             note("Com o controle ativo, o mouse fica reservado ao oryX. Pressione F8 para liberar o cursor e usar os menus.")

@@ -112,7 +112,12 @@ class Board(c:Context,val map:ControlMap,val mode:BoardMode):View(c) {
         } else if(mode==BoardMode.LOCAL && e.isFromSource(InputDevice.SOURCE_MOUSE)) {
             mouse(e)
         } else {
-            if(mode==BoardMode.LIVE) Stats.received.add(e.eventTime,SystemClock.uptimeMillis())
+            if(mode==BoardMode.LIVE) {
+                // A mouse click delivered directly by Android is not a
+                // mapped touch and must never count towards the measurement.
+                if(!e.isFromSource(InputDevice.SOURCE_TOUCHSCREEN)) return true
+                Stats.received.add(e.eventTime,SystemClock.uptimeMillis())
+            }
             touches.clear()
             if(e.actionMasked!=MotionEvent.ACTION_CANCEL) for(i in 0 until e.pointerCount) {
                 if(!upAt(e.action,i)) touches.put(e.getPointerId(i),e.getX(i),e.getY(i))
@@ -228,6 +233,22 @@ class BoardActivity:Activity() {
     private var board:Board?=null
     private val liveMode get()=intent.getBooleanExtra(LIVE,false)
     private val handler=Handler(Looper.getMainLooper())
+    private var started=false
+    private val startLab=Runnable {
+        if(!liveMode || !live || isFinishing || isDestroyed || !hasWindowFocus() || started) return@Runnable
+        val service=MapperService.current
+        if(service==null || !MapperService.allowed()) {
+            hint("Confira os acessos e abra o teste novamente.")
+            return@Runnable
+        }
+        started=true
+        service.startSession(true) {}
+    }
+    override fun onWindowFocusChanged(focus:Boolean) {
+        super.onWindowFocusChanged(focus)
+        handler.removeCallbacks(startLab)
+        if(focus && liveMode && !started) handler.postDelayed(startLab,350)
+    }
     override fun onCreate(state:Bundle?) {
         super.onCreate(state)
         window.setDecorFitsSystemWindows(false)
@@ -261,7 +282,9 @@ class BoardActivity:Activity() {
             override fun run(){
                 val submitted=Stats.sent.snapshot()
                 val arrival=Stats.received.snapshot()
-                label.text=if(submitted[0]==0L) "Aguardando comandos" else
+                label.text=if(started && MapperService.current?.sessionActive()!=true)
+                    "Sessão encerrada. Volte e abra o teste novamente."
+                else if(submitted[0]==0L) "Aguarde o painel e ative com F8" else
                     "Envio  "+submitted[1]+" ms    ·    Recebimento  "+arrival[1]+" ms    ·    P95  "+arrival[2]+" ms"
                 handler.postDelayed(this,500)
             }
@@ -282,9 +305,11 @@ class BoardActivity:Activity() {
                 }
             }
             MapperService.current?.recheck()
+            if(!started && hasWindowFocus()) handler.postDelayed(startLab,350)
         }
     }
     override fun onPause() {
+        handler.removeCallbacks(startLab)
         if(liveMode) { live=false;exit=null;update=null; MapperService.current?.end() }
         board?.resetInput()
         super.onPause()

@@ -174,9 +174,11 @@ try:
     shell("input","tap",*test)
     time.sleep(1)
     shell("input","tap",*point)
-    time.sleep(4)
+    time.sleep(5)
     shot("05-full")
-    print("Accessibility data",shell("dumpsys","accessibility")[:1800])
+    accessibility=shell("dumpsys","accessibility")[:2400]
+    print("Accessibility data",accessibility)
+    assert "eventTypes=, notificationTimeout" not in accessibility, "Painel inativo antes das entradas"
     check_activity("BoardActivity")
     controls()
     check_activity("BoardActivity")

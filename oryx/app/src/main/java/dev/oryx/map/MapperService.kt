@@ -42,6 +42,8 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
     private var lastMask=0
     private var swallowClick=false
     private var seen=false
+    private var candidate:Target?=null
+    private var stableAt=0L
     private val pauseKeys=mutableSetOf<Int>()
     private val armTimeout=Runnable { if(session!=null && !seen) { end(); hint("Janela não encontrada. Abra o jogo em primeiro plano e tente de novo.") } }
     private val screenOff=object:BroadcastReceiver(){
@@ -107,7 +109,7 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         if(!allowed()) { hint("Autorize o oryX no Shizuku."); return }
         if(session!=null || closing) { hint("A sessão anterior ainda está ativa.");return }
         val link=Link(lab,launch)
-        session=link; seen=false
+        session=link; seen=false; candidate=null
         Stats.clear()
         h.postDelayed(armTimeout,20000)
         runCatching { Shizuku.bindUserService(link.args,link) }
@@ -155,10 +157,23 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         if(link.api==null) return
         val found=runCatching{findWindow(link.lab)}.getOrNull()
         if(found==null) {
+            candidate=null
             if(seen) end()
             return
         }
         if(found==target) return
+        // During launch Android can briefly expose the old window, a splash
+        // screen or a rotated display. This delay applies only to setup.
+        if(!seen) {
+            val now=SystemClock.uptimeMillis()
+            if(candidate!=found) { candidate=found; stableAt=now+240 }
+            if(now<stableAt) {
+                h.removeCallbacks(inspect)
+                h.postAtTime(inspect,stableAt)
+                return
+            }
+            candidate=null
+        }
         pause(); removePanel()
         target=found
         seen=true
@@ -298,6 +313,7 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
     fun end() {
         val link=session
         session=null
+        candidate=null
         seen=false
         target=null
         h.removeCallbacks(armTimeout);h.removeCallbacks(inspect);h.removeCallbacks(guardTask)
