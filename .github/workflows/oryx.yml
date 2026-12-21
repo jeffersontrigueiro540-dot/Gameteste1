@@ -1,0 +1,43 @@
+name: oryX Android
+on:
+  push:
+    branches: [oryx-android]
+    paths: ['oryx/**', '.github/workflows/oryx.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: oryx-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    defaults:
+      run:
+        working-directory: oryx
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Testes e APK de teste
+        run: gradle --no-daemon --console=plain :app:testDebugUnitTest :app:assembleDebug
+      - name: Conferir assinatura
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk oryx-debug.apk
+          "${ANDROID_HOME}/build-tools/35.0.0/apksigner" verify --verbose oryx-debug.apk
+          sha256sum oryx-debug.apk > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oryx-android
+          path: |
+            oryx/oryx-debug.apk
+            oryx/SHA256SUMS
+          if-no-files-found: error
