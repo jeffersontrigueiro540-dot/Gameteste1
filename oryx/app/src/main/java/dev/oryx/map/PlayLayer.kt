@@ -4,11 +4,9 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
-import kotlin.math.min
 
 /** Optional, non-touchable pointer-capture surface. No global pointer settings. */
 class PlayLayer(
@@ -33,6 +31,7 @@ class PlayLayer(
     }
     private val clearKey=Runnable{lastKey="";invalidate()}
     init{
+        setBackgroundColor(Color.TRANSPARENT)
         isFocusable=useCapture
         isFocusableInTouchMode=useCapture
         importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO

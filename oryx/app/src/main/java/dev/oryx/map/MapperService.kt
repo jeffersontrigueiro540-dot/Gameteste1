@@ -209,7 +209,7 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         dropLayer()
         lastMask=0
         swallowClick=false
-        if(mouse) listen(session!=null,session!=null && target!=null,false)
+        if(mouse || old!=null) listen(session!=null,session!=null && target!=null,false)
         if(old==null) { after(); return }
         closing=true
         old.stop { closing=false; after() }
@@ -230,7 +230,9 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
                     fallback=true
                     hint("Captura indisponível. Usando o cursor visível.")
                 }
-                listen(true,true,!capturing)
+                // Captured keys go directly to the focused layer. Avoid the
+                // accessibility round trip when the fast path has its own focus.
+                listen(true,!(capturing && map.fast),!capturing)
                 showPanel(false)
             }
         },{message->
@@ -265,13 +267,30 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
                     hint("Captura recusada ou interrompida. F8 tenta com o cursor visível.")
                 }
             }
+            if(hide && map.fast)v.setOnKeyListener{_,code,event->
+                if(layer!==v || !active)false
+                else if(code in KeyEvent.KEYCODE_F6..KeyEvent.KEYCODE_F9 || code==KeyEvent.KEYCODE_ESCAPE){
+                    val copy=KeyEvent(event)
+                    h.post{if(layer===v)onKeyEvent(copy)}
+                    true
+                }else onKeyEvent(event)
+            }
             val f=WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or (if(hide) WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM else WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
             val b=win.box
-            val lp=WindowManager.LayoutParams(b.width(),b.height(),type,f,PixelFormat.TRANSLUCENT)
+            // A transparent full-screen window still costs a full composition on
+            // some GPUs. A focused 2-pixel surface is sufficient for relative input.
+            val hud=!map.invisible && (map.telemetry||map.showKeys)
+            val reticle=!map.invisible && map.reticle
+            val width=if(hud && reticle)b.width() else if(hud) minOf(b.width(),c.dp(280)) else if(reticle)c.dp(48) else 2
+            val height=if(hud && reticle)b.height() else if(hud)c.dp(41) else if(reticle)c.dp(48) else 2
+            val lp=WindowManager.LayoutParams(width,height,type,f,PixelFormat.TRANSLUCENT)
+            lp.dimAmount=0f
             lp.setFitInsetsTypes(0)
             lp.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-            lp.gravity=Gravity.LEFT or Gravity.TOP;lp.x=b.left;lp.y=b.top
+            lp.gravity=Gravity.LEFT or Gravity.TOP
+            lp.x=if(reticle) b.centerX()-width/2 else b.left
+            lp.y=if(reticle) b.centerY()-height/2 else b.top
             if(map.fast)lp.preferredRefreshRate=display.supportedModes.maxOfOrNull{it.refreshRate}?:0f
             layerManager=manager;layer=v;capturing=hide
             manager.addView(v,lp)

@@ -69,3 +69,5 @@ gradle :app:testBetaUnitTest :app:assembleBeta
 ```
 
 O GitHub Actions compila, verifica a assinatura e executa um teste de entrada em um Android 15 virtual descartável, com Shizuku, periféricos virtuais e o laboratório do próprio app. Nenhum jogo é instalado nessa etapa. As betas usam uma chave de teste temporária da compilação. Exporte os perfis antes de atualizar porque uma assinatura diferente pode exigir a reinstalação.
+
+A verificação opcional com `[comparar]` na mensagem do commit baixa o APK assinado da 0.1 de uma execução anterior, confere o SHA-256 e testa a sequência 0.1 → 0.2 → 0.2 → 0.1 no mesmo emulador. Cada rodada usa 60 ciclos manuais simulados. A comparação depende da retenção do artefato de referência no GitHub e não é necessária para compilar a 0.2.

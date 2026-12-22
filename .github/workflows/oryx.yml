@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: oryx-${{ github.ref }}
   cancel-in-progress: true
@@ -76,5 +77,50 @@ jobs:
         if: always()
         with:
           name: teste-telas
+          path: testing/results
+          retention-days: 3
+
+  compare:
+    if: contains(github.event.head_commit.message, '[comparar]')
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: oryx-android
+          path: testing
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '50898979383'
+          github-token: ${{ github.token }}
+          name: oryx-android
+          path: previous
+      - name: Preparar emulador descartável e Shizuku de teste
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo chown "$USER" /dev/kvm
+          echo '98690de6a66588f233b19a1688bf6fa9940b7de0aadd2b7113a7890e338886a7  previous/oryx-0.1.0-beta.apk' | sha256sum -c -
+          cd testing
+          sha256sum -c SHA256SUMS
+          url=$(gh api repos/RikkaApps/Shizuku/releases/tags/v13.5.4 | jq -er '.assets[] | select(.name|endswith(".apk")) | .browser_download_url' | head -1)
+          [[ "$url" == https://github.com/RikkaApps/Shizuku/releases/download/v13.5.4/* ]]
+          curl --retry 3 -fsSL "$url" -o shizuku.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: python3 oryx/ci/compare.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: comparacao
           path: testing/results
           retention-days: 3

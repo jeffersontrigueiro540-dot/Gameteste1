@@ -82,32 +82,44 @@ class MainActivity:Activity() {
         val bar=row()
         val logo=ImageView(this).apply {setImageResource(R.drawable.ic_oryx); background=shape(PANEL,11);clipToOutline=true}
         bar.put(logo,dp(39),dp(39))
-        bar.put(label("oryX",25,WHITE,true).apply { letterSpacing=-.05f },0,WRAP,1f,9)
-        bar.put(label("0.2",12,BLUSH,true),WRAP,WRAP,gap=8)
+        bar.put(label("oryX",25,WHITE,true).apply { letterSpacing=-.05f },WRAP,WRAP,gap=9)
+        bar.put(label("0.2",12,BLUSH,true),0,WRAP,1f,8)
         val access=label(if(enabled) "Conectado" else "Acessos",13,if(enabled) MINT else BLUSH,true)
         access.setPadding(dp(14),dp(11),dp(14),dp(11))
         access.tap(PANEL,20,BORDER){setup()}
         bar.put(access,WRAP,dp(44))
         page.put(bar,h=dp(54))
-        val rail=row()
-        val nav=HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=false;addView(rail)}
+        val nav=column()
+        var rail=row()
+        nav.put(rail)
         fun tab(text:String,action:()->Unit){
             val current=text=="Início"
-            rail.put(label(text,14,if(current)BLUSH else SILVER,true).apply{
-                gravity=Gravity.CENTER;setPadding(dp(11),0,dp(11),0)
-                tap(if(current)0xff351922.toInt() else Color.BLACK,12,task=action)
-            },WRAP,dp(38),gap=2)
+            rail.put(label(text,13,if(current) BLUSH else SILVER,true).apply{
+                gravity=Gravity.CENTER
+                maxLines=1
+                setAutoSizeTextTypeUniformWithConfiguration(10,13,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+                tap(if(current)0xff351922.toInt() else PANEL,12,task=action)
+            },0,dp(35),1f,gap=if(rail.childCount==0)0 else 4)
         }
-        tab("Início"){nav.smoothScrollTo(0,0)}
+        tab("Início"){sc.smoothScrollTo(0,0)}
         tab("Meus jogos"){games()}
         tab("Mapeamento"){bindings()}
+        if(resources.configuration.screenWidthDp<705){rail=row();nav.put(rail,gap=4)}
         tab("Mouse"){tuning()}
         tab("Desempenho"){latency()}
         tab("Configurações"){settings()}
-        page.put(nav,gap=11)
+        page.put(nav,gap=10)
         val body=if(wide) row().apply{gravity=Gravity.TOP} else column()
         val preview=column()
-        preview.put(label("Brawl Stars",29,WHITE,true).apply { letterSpacing=-.04f },gap=10)
+        val gameRow=row()
+        gameRow.put(label(Profiles.title(this),25,WHITE,true).apply {
+            letterSpacing=-.04f
+            maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END;tap(Color.BLACK,12){games()}
+        },0,WRAP,1f)
+        gameRow.put(btn(Profiles.active(this,name)+"  ▾"){variants()}.apply{
+            textSize=13f;maxWidth=dp(145);maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END
+        },WRAP,dp(36),gap=5)
+        preview.put(gameRow,gap=14)
         val tabs=row().apply{ background=shape(PANEL,16);setPadding(dp(4),dp(4),dp(4),dp(4)) }
         for(item in arrayOf(Profiles.PHONE,Profiles.DEX)) {
             val on=item==name
@@ -283,7 +295,7 @@ class MainActivity:Activity() {
         sheet("Antes de abrir o jogo"){d->
             note(Profiles.title(this@MainActivity)+"   ·   "+pkg)
             note("Confirme que escolheu o app correto. Use só em jogos que permitem mapeadores. O uso pode levar a punições, inclusive no Brawl Stars.")
-            if(Profiles.cloud(this@MainActivity))note("O perfil abrange o navegador inteiro. Entre na conta com o mapeamento pausado. Ative só dentro do jogo com controles de toque e encerre antes de trocar de aba.")
+            if(pkg in Profiles.browsers || Profiles.cloud(this@MainActivity))note("O perfil abrange o navegador inteiro. Entre na conta com o mapeamento pausado. Ative só dentro do jogo com controles de toque e encerre antes de trocar de aba.")
             if(layout.invisible)note("Modo invisível. Você precisa do teclado para pausar com F8 ou encerrar com Esc.")
             note("Com o controle ativo, o mouse fica reservado ao oryX. Pressione F8 para liberar o cursor e usar os menus.")
             put(btn("Abrir e manter pausado",true){ d.dismiss(); open() },gap=16)
@@ -342,7 +354,7 @@ class MainActivity:Activity() {
     private fun sens(v:Float)=String.format(Locale.forLanguageTag("pt-BR"),"%.2f×",v)
     private fun tuning()=sheet("Mouse e sensibilidade"){d->
         val m=layout.copy()
-        fun save(){Profiles.save(this@MainActivity,name,m);render()}
+        fun save(){if(!isDestroyed && !isFinishing){Profiles.save(this@MainActivity,name,m);render()}}
         val mode=btn(if(m.fps)"FPS   ·   Câmera livre" else "MOBA   ·   Mira direcional",true){}
         mode.setOnClickListener{
             m.fps=!m.fps;m.link()
@@ -371,9 +383,9 @@ class MainActivity:Activity() {
             m.crossColor=(m.crossColor+1)%colors.size;color.text="Mira   ·   "+colors[m.crossColor];save()
         }
         put(color,gap=8)
-        note("O editor F9 ajusta a sensibilidade por botão. Os raios são frações do lado menor da janela. As alterações são salvas ao fechar.")
+        note("Ajuste cada botão no F9. Um raio de 100‰ equivale a 10% do lado menor da janela. As alterações são salvas ao fechar.")
         put(btn("Concluir",true){d.dismiss()},gap=10)
-        d.setOnCancelListener{save()}
+
         // Persist slider changes on exit, including the top close button.
         d.setOnShowListener{d.setOnDismissListener{save();if(dialog===d)dialog=null}}
     }
