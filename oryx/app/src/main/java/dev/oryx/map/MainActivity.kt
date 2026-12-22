@@ -377,7 +377,7 @@ class MainActivity:Activity() {
         // Persist slider changes on exit, including the top close button.
         d.setOnShowListener{d.setOnDismissListener{save();if(dialog===d)dialog=null}}
     }
-    private fun latency()=sheet("Latência"){d->
+    private fun latency():Unit=sheet("Latência"){d->
         put(label("Entrada até o oryX",16,WHITE,true))
         note(Stats.summary(Stats.system))
         put(label("Processamento do oryX",16,WHITE,true),gap=15)

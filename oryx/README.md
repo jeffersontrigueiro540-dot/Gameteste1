@@ -1,60 +1,71 @@
-# oryX para Android
+# oryX 0.2 beta
 
-Mapeador de teclado e mouse para o Brawl Stars. Esta versão experimental funciona localmente no Android 14 ou posterior, sem root. O editor e o teste local funcionam sem permissões especiais. O teste completo e o mapeamento usam a Acessibilidade do Android e o [Shizuku](https://shizuku.rikka.app/download/) em modo ADB.
+Mapeador local de teclado e mouse para Android 14 ou posterior. Inclui um teste sem permissões, um laboratório de toques, perfis independentes para a tela do celular e o Samsung DeX e um editor sobre a janela do jogo. A compatibilidade com um jogo, browser ou modelo de aparelho específico precisa ser conferida no próprio dispositivo.
 
-O uso de terceiros pode colocar sua conta em risco. Confira as [regras da Supercell](https://support.supercell.com/brawl-stars/pt/articles/fair-play-dont-be-a-cheat.html). O projeto não tem vínculo com a Supercell. Não há automação de jogo, leitura de memória do jogo, macros, mira automática ou análise da imagem.
+## Instalação e primeira partida
 
-## Primeira utilização
+1. Instale o APK **oryX 0.2**. A identificação desta beta é `dev.oryx.map.v2`. A 0.1 pode permanecer instalada com os ajustes antigos. A 0.2 começa com ajustes novos. Desligue o serviço de acessibilidade da 0.1 antes de ativar o da 0.2.
+2. Conecte teclado e mouse. Abra o oryX no monitor que vai usar e escolha **Celular** ou **Samsung DeX**. No DeX, maximize a janela. O mapeamento usa a tela e os limites da janela detectada. Se a janela mudar de tamanho, confira se as posições ainda coincidem.
+3. Em **Testar → Teste local**, confira teclas e posições. Segure W, clique e mova o mouse. Solte o botão sem soltar W. O movimento deve continuar aceso. O teste local usa o cursor comum.
+4. Para enviar toques, instale o [Shizuku](https://shizuku.rikka.app/download/) e siga o [guia de depuração sem fio](https://shizuku.rikka.app/guide/setup/) em uma rede confiável. O serviço precisa ser iniciado de novo após reiniciar o Android. Em **Configurar acesso**, autorize o oryX no Shizuku e leia o aviso de **Acessibilidade → Aplicativos instalados → oryX 0.2 • Controles**. Essas permissões são sensíveis. Conceda somente se confiar no aplicativo. Consulte a [orientação oficial do Android](https://support.google.com/android/answer/12623953?hl=pt-BR) se houver uma restrição.
+5. Em **Testar → Teste completo**, aguarde o painel e use F8. Experimente movimento, ataque e acessório. Esc encerra. Veja **Latência** na página inicial. Se não houver painel ou resposta, pare e confira as permissões.
+6. Escolha **Meus jogos**, selecione um jogo e toque em **Abrir jogo**. O painel começa pausado. Pressione F9, alinhe os botões por arraste e salve. Use F8 somente quando estiver na partida. Pause antes de abrir o chat, menus ou outras abas.
 
-1. Instale o APK e abra **oryX** na tela que vai usar. Conecte um teclado e um mouse reconhecidos pelo Android, por USB ou Bluetooth.
-2. Toque em **Celular** ou **Samsung DeX**. Em **Testar → Teste local**, segure W e mova o mouse com o botão esquerdo pressionado. Solte o botão sem soltar W. O indicador de movimento deve continuar aceso.
-3. Se quiser testar o envio real, use o [guia oficial do Shizuku](https://shizuku.rikka.app/guide/setup/) para iniciá-lo por depuração sem fio. O Shizuku precisa ser iniciado de novo após cada reinicialização. Use uma rede confiável. No oryX, vá a **Configurar acesso** e autorize o app no Shizuku.
-4. No mesmo painel, abra **Acessibilidade → Aplicativos instalados → oryX • Controles**. Leia o aviso do sistema e só prossiga se confiar no app. Alguns sistemas restringem a ativação para APKs obtidos fora da loja. Consulte a [orientação do Android](https://support.google.com/android/answer/12623953?hl=pt-BR).
-5. Em **Testar → Teste completo**, aguarde o painel e toque em **Ativar** ou pressione F8. Faça o mesmo teste de movimento e veja a medição na parte inferior. Use **Sair** para terminar. Se o painel não aparecer ou o toque falhar, mantenha o mapeamento desligado.
-6. Para ajustar o layout, abra a janela de destino pelo oryX. Ela começa pausada. Toque em **Ajustar**, arraste cada círculo até o centro do botão correspondente e salve. Use **Ativar** apenas depois de conferir a posição. Pause antes de navegar nos menus.
+Verifique as regras de cada jogo. O uso de software de terceiros pode gerar punições, inclusive banimento. Consulte a [política da Supercell](https://supercell.com/en/safe-and-fair-play/pt/). Não há afiliação com os jogos. Não há combos automatizados, repetição de disparos, leitura de memória do jogo, assistência automática de mira ou análise da imagem.
 
-### Atalhos iniciais
+## Atalhos
 
-| Entrada | Função |
+| Tecla inicial | Ação |
 | --- | --- |
-| W, A, S, D | Movimentação, inclusive diagonais |
-| Botão esquerdo (M1) | Segurar para mirar o ataque e soltar para disparar |
-| Botão direito (M2) | Mirar e soltar o Super |
-| Q, E | Acessório, hipercarga |
-| F8 | Ativar ou pausar e devolver o mouse ao sistema |
-| F9 | Abrir o editor ou descartar a edição |
-| Esc | Encerrar o mapeamento |
+| W, A, S, D | Andar e combinar diagonais |
+| M1 e M2 | Mirar o ataque ou o Super e soltar para disparar |
+| Q | Arrastar o acessório a partir do ponto onde foi pressionado. Soltar para usar |
+| E | Hipercarga |
+| Espaço | Toque rápido no centro do ataque, ligado à posição de M1 |
+| F6 | Recolher ou expandir o painel |
+| F7 | Pausar e alternar entre perfis de personagem do mesmo jogo e tela |
+| F8 | Ativar ou pausar e liberar o mouse |
+| F9 | Abrir o editor ou descartar as edições ainda sem salvar |
+| Esc | Encerrar a sessão |
 
-Em **Teclas e mouse**, selecione a ação e pressione uma tecla ou escolha M1 a M5. Reutilizar uma tecla troca as duas funções. Algumas teclas e o clique direito podem ser reservados pelo sistema. Se necessário, remapeie o Super para uma tecla comum.
+**Teclas e mouse** permite escolher uma tecla comum, Shift ou Ctrl junto com outra tecla, M1 a M5 ou uma direção da roda. Pressione o modificador primeiro. Usar uma combinação ocupada troca os atalhos de lugar. Para Shift ou Ctrl sozinho, use os botões na tela. A roda gera uma pressão e liberação por evento de rolagem, portanto funciona melhor com Toque. Alguns botões podem ficar reservados ao Android.
 
-Em **Mira e movimento**, a direção do cursor usa o centro da janela como origem. No modo **Arrastar**, a direção depende do deslocamento desde o clique. O cursor continua sujeito às bordas físicas da tela. A sensibilidade controla quanto movimento leva o controle virtual ao raio máximo. Use o joystick de movimento fixo no jogo e alinhe o círculo correspondente.
+## Editor e mira
 
-### Celular e DeX
+- **Editar posições** ou **F9** abre o editor. Arraste para mover e toque em um círculo para mudar o atalho, o tipo, o tamanho e a opacidade ou para duplicar ou excluir. Ajuste o ganho individual nos controles de mira. Use **↕** para mover a barra se ela cobrir algum botão.
+- **+ Botão** cria até 17 botões adicionais ou restaura controles desativados. O limite é de dez contatos simultâneos. A quantidade aceita pelo jogo pode ser menor. Desfazer e refazer funcionam durante a edição. Clique em **Salvar** para confirmar.
+- **Segurar** mantém um dedo enquanto a tecla estiver pressionada. **Toque** pressiona e solta uma vez. **Alternância** mantém o dedo até pressionar de novo. **Mira direcional** usa o centro virtual. **Arrastar** usa o deslocamento desde a pressão. **Câmera ao segurar** desloca o dedo na área de câmera enquanto a tecla estiver pressionada.
+- No menu **Mouse**, regule a sensibilidade geral e os dois eixos, inversão, suavização, aceleração adicional, zona morta da mira e raios. Para reduzir o atraso percebido, experimente suavização zero. Ajuste a mira central opcional, sua cor e tamanho. A mira é uma referência fixa.
+- **Captura ao ativar F8** pede ao Android controle relativo e oculta o ponteiro enquanto a captura durar. O sistema exige foco numa janela do oryX. Alguns jogos podem pausar e o DeX pode recusar a captura. Se o jogo perder foco ou o mouse parar, use Esc, desligue a captura em **Mouse** e teste com o cursor visível. Nesse modo as bordas físicas limitam o movimento.
+- **Configurações** contém o modo invisível, indicador de tecla e medidor de envio, além dos modelos FPS e MOBA. No modo invisível o painel desaparece depois de ativar, portanto mantenha o teclado conectado para pausar com F8. Os indicadores não aparecem nesse modo.
 
-Os perfis salvam posições relativas à janela, teclas, sensibilidade e raios de forma independente. No DeX, abra o oryX no próprio monitor e maximize a janela de destino. O app usa o identificador da tela e os limites da janela em foco. O painel pausa ao mudar essas dimensões. Se a janela sair de foco, voltar ao app e iniciar uma nova sessão pode ser necessário. A compatibilidade com telas externas, o encaminhamento do mouse e as permissões variam conforme a One UI.
+## Jogos, xCloud e perfis
 
-### Medição
+**Meus jogos → Adicionar jogo** lista apps iniciáveis do perfil Android atual. Apps de sistema, serviços privilegiados e identidades compartilhadas podem ficar de fora. Escolha somente jogos em que tenha autorização para usar mapeamento. Toque no nome do perfil ao lado do jogo para criar uma cópia por personagem. Cada perfil é salvo separadamente por jogo e tela. **Configurações → Exportar perfil JSON** grava um layout. A importação cria uma cópia no jogo e na tela atuais. O arquivo não seleciona apps nem concede permissões.
 
-- **Entrada até o oryX** mede do horário do evento informado pelo Android à chegada na fila do mapeador.
-- **Processamento do oryX** mede da chegada à fila ao retorno da chamada ao Shizuku, incluindo o tempo na fila interna.
-- **Total até o envio** mede do evento no Android ao retorno da chamada ao Shizuku. O primeiro toque confirma a janela de destino. Os demais são enviados em ordem, sem esperar confirmação de cada um, e continuam restritos ao mesmo aplicativo. Um toque recusado de forma assíncrona pode não gerar alerta. As medianas de etapas diferentes não devem ser somadas.
-- **Recebimento no teste** mede até a chegada do toque à janela de teste. Não inclui o tempo que o periférico leva para informar o comando ao Android, a renderização da tela ou a rede do jogo. A resolução é de 1 ms.
-- Os dois medidores mostram a mediana e o percentil 95 das últimas 256 amostras desde o início de uma sessão. A latência abaixo de 10 ms é uma meta e precisa ser verificada no aparelho.
-- Para comparar periféricos, faça os mesmos movimentos por 30 segundos com cada conexão e compare os dois P95. Para medir o atraso até a imagem, filme junto o comando físico e a tela com uma câmera de alta velocidade.
+**Meus jogos → Xbox Cloud Gaming** abre [xbox.com/play](https://www.xbox.com/play) no navegador escolhido e usa o modelo FPS ao criar um perfil novo. Termine o login com o painel pausado. Maximize o jogo e verifique se há controles de toque. Posicione a câmera numa região livre do lado direito. A câmera faz arrastes relativos e reposiciona o dedo ao atingir a borda. O perfil está associado ao aplicativo do navegador, não a uma aba. Encerre a sessão antes de trocar de aba. O oryX não emula um gamepad, não habilita controles de toque ausentes e não afeta a latência do streaming.
 
-## Privacidade e limites
+## Desempenho
 
-O serviço pede acesso a janelas para identificar o pacote e os limites da janela em foco. Os filtros de entrada só são solicitados durante a sessão. O Android pode reservar o mouse globalmente, inclusive em outra tela, até a pausa. O envio de toque é restrito ao UID do Brawl Stars ou ao do próprio oryX no teste. Não há fallback para toque em janela desconhecida. A implementação usa APIs de sistema no processo autorizado pelo Shizuku. Alterações da Samsung ou do Android podem bloquear esse recurso.
+A entrada é processada em uma fila própria com prioridade de exibição. O modo de desempenho máximo reaproveita buffers, envia o toque inicial e o primeiro deslocamento na mesma transação quando possível e solicita uma taxa de atualização alta ao sistema. O Android pode ignorar a solicitação. A redução de chamadas não garante uma latência específica. O modo pode aumentar o consumo.
 
-Não há permissão de internet no APK. Os perfis ficam no aparelho, sem backup automático. Não são gravados textos digitados, histórico de teclas, imagens de tela ou conteúdo do jogo. O painel usa uma janela de acessibilidade. Para desativar tudo, encerre a sessão, desligue o serviço nas configurações de acessibilidade e revogue o acesso ao oryX no Shizuku.
+Em **Latência**, cada etapa usa até 256 amostras recentes, com resolução de 1 ms. P95 indica o tempo que 95% das amostras não ultrapassaram.
 
-## Desenvolvimento
+- **Entrada até o oryX** mede do evento no Android à chegada no mapeador.
+- **Processamento do oryX** inclui fila interna e retorno da chamada ao Shizuku.
+- **Total até o envio** mede do evento no Android ao retorno dessa chamada. O primeiro toque confirma o roteamento. Eventos seguintes entram em ordem sem aguardar confirmação individual. Um toque recusado de modo assíncrono pode não gerar alerta.
+- **Recebimento no teste** mede a chegada à janela do próprio oryX. Não inclui o tempo interno do periférico, a renderização da tela, o processamento do jogo nem a rede. Medianas de etapas diferentes não devem ser somadas.
 
-Abra esta pasta no Android Studio ou use JDK 17, Gradle 8.11.1 e Android SDK 35 com Build Tools 35.0.0. O motor em Java não exige Android para os testes de lógica. A interface e a integração são nativas em Kotlin.
+Para comparar, faça o mesmo teste completo por 30 segundos com as mesmas teclas e mouse, salve a referência, mude apenas um ajuste e repita. Compare a mediana e o P95. Para medir até a imagem exibida, é preciso filmar o comando físico e a tela juntos.
+
+## Privacidade e desenvolvimento
+
+Sem permissão de internet no APK. O site do xCloud abre no navegador externo. Acessibilidade permite identificar janelas e filtrar eventos. O filtro de comandos é solicitado durante a sessão. O envio de toque via Shizuku verifica o UID do oryX e é direcionado ao UID do app selecionado ou do laboratório. Uma pausa libera contatos, inclusive as alternâncias. O Android pode reservar o mouse em mais de uma tela. Para desativar, use Esc, desligue o serviço de acessibilidade e revogue a autorização no Shizuku. Nenhum histórico de teclas, senha, texto digitado ou captura de tela é gravado. Os layouts ficam localmente, salvo exportação manual.
+
+Use JDK 17, Android SDK 35, Build Tools 35.0.0 e Gradle 8.11.1. Abra esta pasta no Android Studio ou execute:
 
 ```sh
 gradle :app:testBetaUnitTest :app:assembleBeta
 ```
 
-O fluxo do GitHub Actions executa os testes do motor e verifica a assinatura do APK. Em uma janela de teste própria, valida visualmente a sequência de contatos e registra amostras de envio e recebimento. A etapa de emulador é exclusiva de uma máquina virtual descartável. Ela exercita o próprio app e não instala o Brawl Stars. Os artefatos de teste usam uma chave temporária da compilação. Na próxima atualização, uma mudança de chave pode exigir desinstalar a versão anterior, o que apaga os ajustes. Para manter atualizações, configure sua própria assinatura estável em ambiente privado.
-
+O GitHub Actions compila, verifica a assinatura e executa um teste de entrada em um Android 15 virtual descartável, com Shizuku, periféricos virtuais e o laboratório do próprio app. Nenhum jogo é instalado nessa etapa. As betas usam uma chave de teste temporária da compilação. Exporte os perfis antes de atualizar porque uma assinatura diferente pode exigir a reinstalação.
