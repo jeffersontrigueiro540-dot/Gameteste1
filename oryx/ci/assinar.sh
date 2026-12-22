@@ -14,5 +14,5 @@ trap 'rm -rf "$tmp"' EXIT
 "${signer[@]}" sign --ks "$2/oryx.p12" --ks-key-alias oryx --ks-pass "file:$2/senha" --v4-signing-enabled false --out "$tmp/app.apk" "$1"
 info=$("${signer[@]}" verify --verbose --print-certs "$tmp/app.apk")
 grep -Fx "Signer #1 certificate SHA-256 digest: $expected" <<< "$info"
-grep -F 'Verified using v2 scheme (APK Signature Scheme v2): true' <<< "$info"
+grep -F 'Verified using v3 scheme (APK Signature Scheme v3): true' <<< "$info"
 cp "$tmp/app.apk" "$3"
