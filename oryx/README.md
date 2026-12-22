@@ -73,3 +73,7 @@ gradle :app:testBetaUnitTest :app:assembleBeta
 O GitHub Actions compila, verifica a assinatura e executa um teste de entrada em um Android 15 virtual descartável, com Shizuku, periféricos virtuais e o laboratório do próprio app. Nenhum jogo é instalado nessa etapa. As betas usam uma chave de teste temporária da compilação. Exporte os perfis antes de atualizar porque uma assinatura diferente pode exigir a reinstalação.
 
 A verificação opcional com `[comparar]` na mensagem do commit baixa o APK assinado da 0.1 de uma execução anterior, confere o SHA-256 e testa a sequência 0.1 → 0.2 → 0.2 → 0.1 no mesmo emulador. Cada rodada usa 60 ciclos manuais simulados. A comparação depende da retenção do artefato de referência no GitHub e não é necessária para compilar a 0.2.
+
+## Atualizações a partir da 0.2.1
+
+Use sempre o pacote dev.oryx.map.v21 e aumente versionCode a cada entrega. Os APKs do GitHub Actions usam um certificado descartável para testes e não devem ser instalados pelo usuário. Para distribuir, confira o hash do artefato de CI e execute localmente `bash ci/assinar.sh entrada.apk /pasta/privada saida.apk` com o Android SDK. O script confere o certificado fixo antes e depois da assinatura. Preserve o backup privado fora do Git. Nunca publique o arquivo de chave nem a senha. Abra o APK assinado no Android e selecione Atualizar sem remover a instalação anterior. O sistema pode exigir a reativação de serviços.
