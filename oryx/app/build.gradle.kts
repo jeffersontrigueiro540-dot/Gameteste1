@@ -7,11 +7,11 @@ android {
     namespace = "dev.oryx.map"
     compileSdk = 35
     defaultConfig {
-        applicationId = "dev.oryx.map.v2"
+        applicationId = "dev.oryx.map.v21"
         minSdk = 34
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.2.1"
     }
     buildTypes {
         create("beta") {

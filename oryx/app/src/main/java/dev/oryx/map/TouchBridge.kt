@@ -9,7 +9,7 @@ import android.view.MotionEvent
 import kotlin.system.exitProcess
 
 const val GAME = "com.supercell.brawlstars"
-const val SELF = "dev.oryx.map.v2"
+const val SELF = "dev.oryx.map.v21"
 
 /**
  * Shizuku UserService, loaded only on explicit request. The app has no shell

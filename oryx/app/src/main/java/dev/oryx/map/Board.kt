@@ -328,7 +328,7 @@ class BoardActivity:Activity() {
     }
     override fun onPause() {
         handler.removeCallbacks(startLab)
-        if(liveMode) { live=false;exit=null;update=null; MapperService.current?.end() }
+        if(liveMode) { live=false;exit=null;update=null; if(isFinishing) MapperService.current?.end() else MapperService.current?.suspendWindow() }
         board?.resetInput()
         super.onPause()
     }

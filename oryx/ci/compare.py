@@ -34,12 +34,12 @@ def run(pkg,tag):
         time.sleep(1.5)
 
 old="dev.oryx.map"
-new="dev.oryx.map.v2"
+new="dev.oryx.map.v21"
 t.shell("settings","put","secure","immersive_mode_confirmations","confirmed")
 time.sleep(7)
 print(t.adb("install","-g","testing/shizuku.apk"))
 print(t.adb("install","previous/oryx-0.1.0-beta.apk"))
-print(t.adb("install","testing/oryx-0.2.0-beta.apk"))
+print(t.adb("install","testing/oryx-0.2.1-beta.apk"))
 t.shell("monkey","-p","moe.shizuku.privileged.api","1")
 time.sleep(3)
 for pkg in (old,new):

@@ -1,13 +1,15 @@
-# oryX 0.2 beta
+# oryX 0.2.1 beta
+
+Ao trocar de janela, o controle pausa e libera as entradas. Volte ao jogo e aperte F8 para retomar. Esc encerra. Se o jogo for fechado, use Encerrar sessão anterior no oryX. O bloqueio da tela encerra a sessão.
 
 Mapeador local de teclado e mouse para Android 14 ou posterior. Inclui um teste sem permissões, um laboratório de toques, perfis independentes para a tela do celular e o Samsung DeX e um editor sobre a janela do jogo. A compatibilidade com um jogo, browser ou modelo de aparelho específico precisa ser conferida no próprio dispositivo.
 
 ## Instalação e primeira partida
 
-1. Instale o APK **oryX 0.2**. A identificação desta beta é `dev.oryx.map.v2`. A 0.1 pode permanecer instalada com os ajustes antigos. A 0.2 começa com ajustes novos. Desligue o serviço de acessibilidade da 0.1 antes de ativar o da 0.2.
+1. Instale o APK **oryX 0.2.1**. A identificação desta beta é `dev.oryx.map.v21`. A 0.2 pode permanecer instalada com os ajustes antigos. A nova versão começa com ajustes novos. Desligue o serviço de acessibilidade anterior antes de ativar o da nova versão.
 2. Conecte teclado e mouse. Abra o oryX no monitor que vai usar e escolha **Celular** ou **Samsung DeX**. No DeX, maximize a janela. O mapeamento usa a tela e os limites da janela detectada. Se a janela mudar de tamanho, confira se as posições ainda coincidem.
 3. Em **Testar → Teste local**, confira teclas e posições. Segure W, clique e mova o mouse. Solte o botão sem soltar W. O movimento deve continuar aceso. O teste local usa o cursor comum.
-4. Para enviar toques, instale o [Shizuku](https://shizuku.rikka.app/download/) e siga o [guia de depuração sem fio](https://shizuku.rikka.app/guide/setup/) em uma rede confiável. O serviço precisa ser iniciado de novo após reiniciar o Android. Em **Configurar acesso**, autorize o oryX no Shizuku e leia o aviso de **Acessibilidade → Aplicativos instalados → oryX 0.2 • Controles**. Essas permissões são sensíveis. Conceda somente se confiar no aplicativo. Consulte a [orientação oficial do Android](https://support.google.com/android/answer/12623953?hl=pt-BR) se houver uma restrição.
+4. Para enviar toques, instale o [Shizuku](https://shizuku.rikka.app/download/) e siga o [guia de depuração sem fio](https://shizuku.rikka.app/guide/setup/) em uma rede confiável. O serviço precisa ser iniciado de novo após reiniciar o Android. Em **Configurar acesso**, autorize o oryX no Shizuku e leia o aviso de **Acessibilidade → Aplicativos instalados → oryX 0.2.1 • Controles**. Essas permissões são sensíveis. Conceda somente se confiar no aplicativo. Consulte a [orientação oficial do Android](https://support.google.com/android/answer/12623953?hl=pt-BR) se houver uma restrição.
 5. Em **Testar → Teste completo**, aguarde o painel e use F8. Experimente movimento, ataque e acessório. Esc encerra. Veja **Latência** na página inicial. Se não houver painel ou resposta, pare e confira as permissões.
 6. Escolha **Meus jogos**, selecione um jogo e toque em **Abrir jogo**. O painel começa pausado. Pressione F9, alinhe os botões por arraste e salve. Use F8 somente quando estiver na partida. Pause antes de abrir o chat, menus ou outras abas.
 

@@ -42,7 +42,7 @@ class MainActivity:Activity() {
     }
     override fun onResume() {
         super.onResume()
-        if(MapperService.current?.sessionActive()==true) MapperService.current?.end()
+        MapperService.current?.recheck()
         render()
         h.postDelayed({ if(!isFinishing && !isDestroyed && hasWindowFocus() && dialog==null) render() },650)
     }
@@ -83,7 +83,7 @@ class MainActivity:Activity() {
         val logo=ImageView(this).apply {setImageResource(R.drawable.ic_oryx); background=shape(PANEL,11);clipToOutline=true}
         bar.put(logo,dp(39),dp(39))
         bar.put(label("oryX",25,WHITE,true).apply { letterSpacing=-.05f },WRAP,WRAP,gap=9)
-        bar.put(label("0.2",12,BLUSH,true),0,WRAP,1f,8)
+        bar.put(label("0.2.1",12,BLUSH,true),0,WRAP,1f,8)
         val access=label(if(enabled) "Conectado" else "Acessos",13,if(enabled) MINT else BLUSH,true)
         access.setPadding(dp(14),dp(11),dp(14),dp(11))
         access.tap(PANEL,20,BORDER){setup()}
@@ -154,6 +154,12 @@ class MainActivity:Activity() {
             }
         }
         preview.put(box,h=dp(177),gap=14)
+        if(MapperService.current?.sessionActive()==true){
+            preview.put(btn("Encerrar sessão anterior"){
+                MapperService.current?.end()
+                render()
+            },gap=10)
+        }
         val actions=row()
         actions.put(btn("Testar"){testChoice()},0,dp(53),.78f)
         actions.put(btn(if(enabled) "Abrir jogo" else "Configurar acesso",true){
@@ -251,7 +257,7 @@ class MainActivity:Activity() {
             }.onFailure { hint("Reabra o Shizuku e tente novamente.") }
         },gap=10)
         put(label("Acessibilidade",17,if(service)MINT else WHITE,true),gap=22)
-        note("Desative a versão 0.1 e escolha oryX 0.2 • Controles em Aplicativos instalados. O serviço identifica a janela ativa, mostra o editor e recebe comandos físicos. A permissão permite observar janelas. O app não salva textos, senhas ou imagens.")
+        note("Desative a versão anterior e escolha oryX 0.2.1 • Controles em Aplicativos instalados. O serviço identifica a janela ativa, mostra o editor e recebe comandos físicos. A permissão permite observar janelas. O app não salva textos, senhas ou imagens.")
         put(btn(if(service)"Gerenciar acessibilidade" else "Abrir acessibilidade",ok && !service){
             d.dismiss()
             runCatching{startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}.onFailure { hint("Abra Acessibilidade nos Ajustes do Android.") }
@@ -273,6 +279,10 @@ class MainActivity:Activity() {
     private fun launch(lab:Boolean) {
         val service=MapperService.current
         if(service==null || !MapperService.allowed()) {setup();return}
+        if(service.sessionActive()){
+            hint("Encerre a sessão anterior antes de iniciar outra.")
+            return
+        }
         val pkg=Profiles.game(this)
         val intent=if(lab) Intent(this,BoardActivity::class.java).putExtra(BoardActivity.LIVE,true)
             else if(Profiles.cloud(this)) Intent(Intent.ACTION_VIEW,Uri.parse("https://www.xbox.com/play")).setPackage(pkg)
@@ -531,7 +541,7 @@ class MainActivity:Activity() {
             },gap=7)
             put(btn("Acessos do Android"){setup()},gap=7)
             put(btn("Ajuda e atalhos"){help()},gap=7)
-            note("oryX 0.2.0 beta  ·  Android 14+\nConfigurações locais. Sem acesso à internet.")
+            note("oryX 0.2.1 beta  ·  Android 14+\nConfigurações locais. Sem acesso à internet.")
         }
     }
     private fun createNamed(prefix:String,m:ControlMap){

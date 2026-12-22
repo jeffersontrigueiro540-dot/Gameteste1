@@ -170,19 +170,32 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         }
         return null
     }
+    // Keep only the association with the selected game while another app has focus.
+    // No key filter, overlay, pointer capture or pending contacts while suspended.
+    fun suspendWindow() {
+        if(!seen || target==null)return
+        target=null
+        candidate=null
+        pause()
+        removePanel()
+        editing=false
+        clickRegions.clear()
+        pauseKeys.clear()
+        listen(true,false,false)
+    }
     private fun refresh() {
         val link=session?:return
         if(link.api==null) return
         val found=runCatching{findWindow(link.lab)}.getOrNull()
         if(found==null) {
             candidate=null
-            if(seen) end()
+            if(seen) suspendWindow()
             return
         }
         if(found==target) return
         // During launch Android can briefly expose the old window, a splash
         // screen or a rotated display. This delay applies only to setup.
-        if(!seen) {
+        if(target==null) {
             val now=SystemClock.uptimeMillis()
             if(candidate!=found) { candidate=found; stableAt=now+240 }
             if(now<stableAt) {
@@ -192,10 +205,12 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
             }
             candidate=null
         }
+        if(target==null)fallback=false
         pause(); removePanel()
         target=found
         seen=true
         h.removeCallbacks(armTimeout)
+        if(Profiles.game(this)!=link.pkg && !link.lab){end();return}
         profile=Profiles.selected(this)
         map=Profiles.read(this,profile)
         listen(true,true,false)
@@ -219,7 +234,7 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         val link=session?:return
         val api=link.api?:return
         if(closing || pump!=null || editing) return
-        if(runCatching{findWindow(link.lab)}.getOrNull()!=win){ end(); return }
+        if(runCatching{findWindow(link.lab)}.getOrNull()!=win){ suspendWindow(); return }
         map=Profiles.read(this,profile)
         lateinit var pipe:InputPump
         pipe=InputPump(api,map,win.box,win.display,link.pkg,link.uid,{
@@ -262,9 +277,14 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
                     fallback=true
                     // On capture loss, release every contact. Never resume
                     // automatically when the user switches to another app.
+                    if(runCatching { findWindow(session?.lab==true) }.getOrNull()!=win){
+                        fallback=false
+                        suspendWindow()
+                    }else {
                     pause()
                     showPanel(false)
                     hint("Captura recusada ou interrompida. F8 tenta com o cursor visível.")
+                    }
                 }
             }
             if(hide && map.fast)v.setOnKeyListener{_,code,event->
