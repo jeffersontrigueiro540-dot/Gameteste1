@@ -46,14 +46,14 @@ jobs:
         run: gradle --no-daemon --console=plain :app:testBetaUnitTest :app:assembleBeta
       - name: Conferir assinatura
         run: |
-          cp app/build/outputs/apk/beta/app-beta.apk oryx-0.2.4-beta.apk
-          "${ANDROID_HOME}/build-tools/35.0.0/apksigner" verify --verbose oryx-0.2.4-beta.apk
-          sha256sum oryx-0.2.4-beta.apk > SHA256SUMS
+          cp app/build/outputs/apk/beta/app-beta.apk oryx-0.2.5-beta.apk
+          "${ANDROID_HOME}/build-tools/35.0.0/apksigner" verify --verbose oryx-0.2.5-beta.apk
+          sha256sum oryx-0.2.5-beta.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: oryx-android
           path: |
-            oryx/oryx-0.2.4-beta.apk
+            oryx/oryx-0.2.5-beta.apk
             oryx/SHA256SUMS
           if-no-files-found: error
 

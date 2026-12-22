@@ -9,7 +9,7 @@
         <package android:name="moe.shizuku.privileged.api" />
     </queries>
     <application android:allowBackup="false" android:theme="@style/Theme.Oryx"
-        android:label="oryX 0.2.4" android:icon="@drawable/ic_oryx" android:resizeableActivity="true"
+        android:label="oryX 0.2.5" android:icon="@drawable/ic_oryx" android:resizeableActivity="true"
         android:usesCleartextTraffic="false" android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
@@ -18,7 +18,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".BoardActivity" android:configChanges="keyboard|keyboardHidden|navigation" android:exported="false" android:screenOrientation="sensorLandscape" />
-        <service android:name=".MapperService" android:label="oryX 0.2.4 • Controles"
+        <service android:name=".MapperService" android:label="oryX 0.2.5 • Controles"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />

@@ -402,6 +402,7 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
             if(!edit) part.measure(View.MeasureSpec.makeMeasureSpec(box.width(),View.MeasureSpec.AT_MOST),
                 View.MeasureSpec.makeMeasureSpec(box.height(),View.MeasureSpec.AT_MOST))
             lp.x=if(edit) box.left else box.centerX()-part.measuredWidth/2
+            lp.title="oryX - Painel"
             lp.y=box.top+if(edit) 0 else if(session?.pkg.orEmpty() in Profiles.browsers)c.dp(68) else c.dp(7)
             wm=manager
             panel=part

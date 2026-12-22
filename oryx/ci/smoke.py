@@ -48,7 +48,7 @@ def coords(label):
             if n.get("text","")==label:
                 l,t,r,b=map(int,re.findall(r"\d+",n.get("bounds")))
                 return ((l+r)//2,(t+b)//2)
-        if label in {"Criar perfil FPS","Latência","Refazer"} and retry==1:
+        if label in {"Criar perfil FPS","Latência","Refazer"} and retry in (1,3):
             shell("input","swipe",500,1700,500,800,350)
         time.sleep(1)
     print([n.get("text") for n in root.iter() if n.get("text")])
@@ -169,7 +169,7 @@ def main():
         shell("settings","put","secure","immersive_mode_confirmations","confirmed")
         time.sleep(6)
         print(adb("install","-g","testing/shizuku.apk"))
-        print(adb("install","testing/oryx-0.2.4-beta.apk"))
+        print(adb("install","testing/oryx-0.2.5-beta.apk"))
         shell("am","start","-W","-n","dev.oryx.map.v21/dev.oryx.map.MainActivity")
         time.sleep(1.4)
         check_activity("MainActivity")
@@ -272,7 +272,10 @@ def main():
             shot("21-chrome")
             print(shell("logcat","-d","-s","oryX:D")[-1300:])
             print(shell("dumpsys","accessibility")[:2100])
-            coords("Ativar")
+            # UIAutomator disconnects accessibility services while dumping. Check live overlay directly.
+            windows=shell("dumpsys","window","windows")
+            print([row for row in windows.splitlines() if "dev.oryx.map.v21" in row][:10])
+            assert "oryX - Painel" in windows
             print("OK: painel pausado no Chrome")
         else:
             print("Chrome ausente no emulador. Atalho verificado.")

@@ -83,7 +83,7 @@ class MainActivity:Activity() {
         val logo=ImageView(this).apply {setImageResource(R.drawable.ic_oryx); background=shape(PANEL,11);clipToOutline=true}
         bar.put(logo,dp(39),dp(39))
         bar.put(label("oryX",25,WHITE,true).apply { letterSpacing=-.05f },WRAP,WRAP,gap=9)
-        bar.put(label("0.2.4",12,BLUSH,true),0,WRAP,1f,8)
+        bar.put(label("0.2.5",12,BLUSH,true),0,WRAP,1f,8)
         val access=label(if(enabled) "Conectado" else "Acessos",13,if(enabled) MINT else BLUSH,true)
         access.setPadding(dp(14),dp(11),dp(14),dp(11))
         access.tap(PANEL,20,BORDER){setup()}
@@ -257,7 +257,7 @@ class MainActivity:Activity() {
             }.onFailure { hint("Reabra o Shizuku e tente novamente.") }
         },gap=10)
         put(label("Acessibilidade",17,if(service)MINT else WHITE,true),gap=22)
-        note("Desative a versão anterior e escolha oryX 0.2.4 • Controles em Aplicativos instalados. O serviço identifica a janela ativa, mostra o editor e recebe comandos físicos. A permissão permite observar janelas. O app não salva textos, senhas ou imagens.")
+        note("Desative a versão anterior e escolha oryX 0.2.5 • Controles em Aplicativos instalados. O serviço identifica a janela ativa, mostra o editor e recebe comandos físicos. A permissão permite observar janelas. O app não salva textos, senhas ou imagens.")
         put(btn(if(service)"Gerenciar acessibilidade" else "Abrir acessibilidade",ok && !service){
             d.dismiss()
             runCatching{startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}.onFailure { hint("Abra Acessibilidade nos Ajustes do Android.") }
@@ -296,7 +296,7 @@ class MainActivity:Activity() {
         }
         fun open(){
             hint("Aguarde o painel. F8 ativa ou pausa o mapeamento.")
-            service.startSession(lab,display?.displayId?:0){
+            MapperService.current?.startSession(lab,display?.displayId?:0){
                 if(!isFinishing && !isDestroyed && !isChangingConfigurations) {
                     startActivity(intent,ActivityOptions.makeBasic().setLaunchDisplayId(display?.displayId?:0).toBundle())
                 } else service.end()
@@ -458,7 +458,7 @@ class MainActivity:Activity() {
                             note("Deixe o jogo aberto no Chrome deste monitor. Depois de vincular, volte ao Chrome em até 2 minutos. O painel começa pausado. F8 libera o mouse para os menus. Encerre antes de trocar de aba ou digitar dados pessoais.")
                             put(btn("Vincular e aguardar",true){
                                 confirm.dismiss()
-                                service.startSession(false,c.display?.displayId?:0){}
+                                MapperService.current?.startSession(false,c.display?.displayId?:0){}
                                 render()
                                 hint("Volte ao Chrome neste monitor.")
                             },gap=12)
@@ -566,7 +566,7 @@ class MainActivity:Activity() {
             },gap=7)
             put(btn("Acessos do Android"){setup()},gap=7)
             put(btn("Ajuda e atalhos"){help()},gap=7)
-            note("oryX 0.2.4 beta  ·  Android 14+\nConfigurações locais. Sem acesso à internet.")
+            note("oryX 0.2.5 beta  ·  Android 14+\nConfigurações locais. Sem acesso à internet.")
         }
     }
     private fun createNamed(prefix:String,m:ControlMap){
