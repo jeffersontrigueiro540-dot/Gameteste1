@@ -117,7 +117,7 @@ class MainActivity:Activity() {
             maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END;tap(Color.BLACK,12){games()}
         },0,WRAP,1f)
         gameRow.put(btn(Profiles.active(this,name)+"  ▾"){variants()}.apply{
-            textSize=13f;maxWidth=dp(145);maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END
+            textSize=13f;this.maxWidth=dp(145);maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END
         },WRAP,dp(36),gap=5)
         preview.put(gameRow,gap=14)
         val tabs=row().apply{ background=shape(PANEL,16);setPadding(dp(4),dp(4),dp(4),dp(4)) }
