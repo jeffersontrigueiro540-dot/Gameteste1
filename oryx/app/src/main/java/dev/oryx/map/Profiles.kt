@@ -16,6 +16,12 @@ object Profiles {
     val actions=arrayOf("Avançar","Esquerda","Recuar","Direita")
     val types=arrayOf("Segurar","Toque","Mira direcional","Arrastar","Alternância","Câmera ao segurar")
     val buttons=intArrayOf(-1,-2,-4,-8,-16,-32,-64)
+    private val xboxNames=arrayOf("Analógico E","RT","LT","LB","RB","Ataque rápido","A","X","B","Y","L3","R3","↑","↓","←","→")
+    fun slot(i:Int,map:ControlMap):String {
+        if(map.xbox && i==ControlMap.CAMERA)return "Analógico D"
+        if(map.xbox && i in xboxNames.indices)return xboxNames[i]
+        return slot(i,map.fps)
+    }
     fun slot(i:Int,fps:Boolean=false)=when(i) {
         0->"Movimento"
         1->"Ataque"
@@ -129,10 +135,11 @@ object Profiles {
         pref(c).edit().remove(b+"data/"+v).putStringSet(b+"names",(variants(c,screen)-v).toSet())
             .putString(b+"active",DEFAULT).apply()
     }
-    fun read(c:Context,name:String):ControlMap {
-        val raw=pref(c).getString(base(c,name)+"data/"+active(c,name),null)
+    fun read(c:Context,name:String)=readVariant(c,name,active(c,name))
+    fun readVariant(c:Context,name:String,variant:String):ControlMap {
+        val raw=pref(c).getString(base(c,name)+"data/"+variant,null)
         if(raw!=null)runCatching{decode(raw)}.getOrNull()?.let{return it}
-        return ControlMap().apply{if(cloud(c))fpsPreset()}
+        return ControlMap().apply{if(cloud(c))xboxPreset()}
     }
     fun save(c:Context,name:String,m:ControlMap){
         m.link()
@@ -148,6 +155,8 @@ object Profiles {
         j.put("tuning",JSONArray(listOf(m.sensitivity,m.horizontal,m.vertical,m.smooth,m.dead,m.walkRadius,m.aimRadius)))
         j.put("options",JSONArray(listOf(m.drag,m.invert,m.accelerate,m.fps,m.capture,m.reticle,m.fast,
             m.invisible,m.telemetry,m.showKeys,m.crossSize,m.crossColor)))
+        j.put("input",JSONArray(listOf(m.xbox,m.altTriggers,m.startCursor,m.cursorStyle,
+            m.cursorSize,m.cursorColor,m.cursorSpeed,m.minTouchMs)))
         return j.toString()
     }
     fun decode(raw:String):ControlMap {
@@ -178,19 +187,23 @@ object Profiles {
         m.fast=b.getBoolean(6);m.invisible=b.getBoolean(7);m.telemetry=b.getBoolean(8);m.showKeys=b.getBoolean(9)
         m.crossSize=b.getInt(10).also{require(it in 4..32)}
         m.crossColor=b.getInt(11).also{require(it in 0..2)}
+        j.optJSONArray("input")?.let{v->
+            m.xbox=v.getBoolean(0)
+            m.altTriggers=v.getBoolean(1)
+            m.startCursor=v.getBoolean(2)
+            m.cursorStyle=v.getInt(3).also{require(it in 0..3)}
+            m.cursorSize=v.getInt(4).also{require(it in 12..48)}
+            m.cursorColor=v.getInt(5).also{require(it in 0..4)}
+            m.cursorSpeed=v.f(6,.1f,3f)
+            m.minTouchMs=v.getInt(7).also{require(it in 0..90)}
+        }
         m.kind[5]=ControlMap.TAP;m.kind[ControlMap.CAMERA]=ControlMap.LOOK
         m.link()
         return m
     }
 }
 
-fun mouseButtons(e:MotionEvent):Int {
-    val mask=e.buttonState and 31
-    return when(e.actionMasked) {
-        MotionEvent.ACTION_BUTTON_PRESS -> (mask or e.actionButton) and 31
-        MotionEvent.ACTION_BUTTON_RELEASE -> mask and e.actionButton.inv()
-        MotionEvent.ACTION_CANCEL,MotionEvent.ACTION_UP -> 0
-        MotionEvent.ACTION_DOWN -> if(mask==0) 1 else mask
-        else -> mask
-    }
+fun ButtonState.read(e:MotionEvent):Int {
+    val edge=e.actionMasked==MotionEvent.ACTION_BUTTON_PRESS || e.actionMasked==MotionEvent.ACTION_BUTTON_RELEASE
+    return update(e.actionMasked,e.buttonState,if(edge)e.actionButton else 0)
 }

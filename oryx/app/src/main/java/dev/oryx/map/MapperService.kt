@@ -43,6 +43,8 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
     private var map=ControlMap()
     private var pump:InputPump?=null
     private var closing=false
+    private val buttonState=ButtonState()
+    private var cursorMode=false
     private var lastMask=0
     private var swallowClick=false
     private var seen=false
@@ -252,6 +254,8 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         active=false
         latched.fill(0)
         dropLayer()
+        cursorMode=false
+        buttonState.reset()
         lastMask=0
         swallowClick=false
         if(mouse || old!=null) listen(session!=null,session!=null && target!=null,false)
@@ -259,7 +263,7 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         closing=true
         old.stop { closing=false; after() }
     }
-    private fun activate() {
+    private fun activate(cursor:Boolean?=null) {
         val win=target?:return
         val link=session?:return
         val api=link.api?:return
@@ -270,6 +274,7 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         pipe=InputPump(api,map,win.box,win.display,link.pkg,link.uid,{
             if(pump===pipe) {
                 active=true
+                cursorMode=cursor?:map.startCursor
                 val want=map.capture && !fallback
                 if(!installLayer(pipe,win,want) && want){
                     fallback=true
@@ -302,7 +307,7 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
             val c=createWindowContext(display,type,null)
             val manager=c.getSystemService(WindowManager::class.java)!!
             lateinit var v:PlayLayer
-            v=PlayLayer(c,map,hide,pipe){
+            v=PlayLayer(c,map,hide,pipe,win.box,::onPanel){
                 if(layer===v && pump===pipe){
                     fallback=true
                     // On capture loss, release every contact. Never resume
@@ -319,7 +324,7 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
             }
             if(hide && map.fast)v.setOnKeyListener{_,code,event->
                 if(layer!==v || !active)false
-                else if(code in KeyEvent.KEYCODE_F6..KeyEvent.KEYCODE_F9 || code==KeyEvent.KEYCODE_ESCAPE){
+                else if(code in KeyEvent.KEYCODE_F6..KeyEvent.KEYCODE_F10 || code==KeyEvent.KEYCODE_ESCAPE){
                     val copy=KeyEvent(event)
                     h.post{if(layer===v)onKeyEvent(copy)}
                     true
@@ -330,22 +335,47 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
             val b=win.box
             // A transparent full-screen window still costs a full composition on
             // some GPUs. A focused 2-pixel surface is sufficient for relative input.
-            val hud=!map.invisible && (map.telemetry||map.showKeys)
-            val reticle=!map.invisible && map.reticle
-            val width=if(hud && reticle)b.width() else if(hud) minOf(b.width(),c.dp(280)) else if(reticle)c.dp(48) else 2
-            val height=if(hud && reticle)b.height() else if(hud)c.dp(41) else if(reticle)c.dp(48) else 2
-            val lp=WindowManager.LayoutParams(width,height,type,f,PixelFormat.TRANSLUCENT)
+            val lp=WindowManager.LayoutParams(2,2,type,f,PixelFormat.TRANSLUCENT)
             lp.dimAmount=0f
             lp.setFitInsetsTypes(0)
             lp.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             lp.gravity=Gravity.LEFT or Gravity.TOP
-            lp.x=if(reticle) b.centerX()-width/2 else b.left
-            lp.y=if(reticle) b.centerY()-height/2 else b.top
+            positionLayer(v,b,lp,hide)
             if(map.fast)lp.preferredRefreshRate=display.supportedModes.maxOfOrNull{it.refreshRate}?:0f
             layerManager=manager;layer=v;capturing=hide
             manager.addView(v,lp)
             return true
         }catch(_:Exception){dropLayer();return false}
+    }
+    private fun positionLayer(v:PlayLayer,b:Rect,lp:WindowManager.LayoutParams,hide:Boolean){
+        val c=v.context
+        val hud=!map.invisible && (map.telemetry||map.showKeys)
+        val reticle=!map.invisible && map.reticle
+        val full=(cursorMode && hide) || (hud && reticle)
+        lp.width=if(full)b.width() else if(hud)minOf(b.width(),c.dp(280)) else if(reticle)c.dp(48) else 2
+        lp.height=if(full)b.height() else if(hud)c.dp(41) else if(reticle)c.dp(48) else 2
+        lp.x=if(reticle && !full)b.centerX()-lp.width/2 else b.left
+        lp.y=if(reticle && !full)b.centerY()-lp.height/2 else b.top
+        v.cursor(cursorMode)
+    }
+    private fun switchCursor(){
+        if(editing)return
+        if(!active){activate(true);return}
+        val b=target?.box?:return
+        pump?.switchMode()
+        latched.fill(0)
+        cursorMode=!cursorMode
+        if(lastMask!=0)swallowClick=true
+        val v=layer
+        if(v!=null) {
+            val ok=runCatching{
+                val lp=v.layoutParams as WindowManager.LayoutParams
+                positionLayer(v,b,lp,capturing)
+                layerManager?.updateViewLayout(v,lp)
+            }.isSuccess
+            if(!ok){pause();showPanel(false);hint("Não foi possível abrir o cursor.");return}
+        }
+        showPanel(false)
     }
     private fun toggle() {
         if(editing) return
@@ -388,6 +418,7 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
                 if(compact)action("X",true){compact=false;showPanel(false)}
                 else{
                     action(if(active)"Pausar" else "Ativar",true){toggle()}
+                    action(if(cursorMode)"Jogar" else "Cursor"){switchCursor()}
                     action("Ajustar"){pause();showPanel(true)}
                     action("Sair"){end();if(BoardActivity.live)BoardActivity.exit?.invoke()}
                     action("−"){compact=true;showPanel(false)}
@@ -422,6 +453,13 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         val down=e.action==KeyEvent.ACTION_DOWN
         if(!down && pauseKeys.remove(code)) return true
         if(target==null || session==null) return false
+        if(code==KeyEvent.KEYCODE_F10 && !editing && map.cursorShortcut()){
+            if(down && e.repeatCount==0){
+                pauseKeys.add(code)
+                switchCursor()
+            }
+            return true
+        }
         if(code in KeyEvent.KEYCODE_F6..KeyEvent.KEYCODE_F9 || code==KeyEvent.KEYCODE_ESCAPE) {
             if(down && e.repeatCount==0) {
                 pauseKeys.add(code)
@@ -446,7 +484,8 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         if(e.isFromSource(InputDevice.SOURCE_MOUSE) && code==KeyEvent.KEYCODE_BACK)return true
         if(code !in latched.indices || !e.isFromSource(InputDevice.SOURCE_KEYBOARD))return false
         val k=if(latched[code]!=0)latched[code] else map.resolve(code,Profiles.mods(e))
-        if(map.binding(k)<0)return false
+        if(map.binding(k)<0 && map.alternate(k)<0)return false
+        if(cursorMode)return true
         if(e.repeatCount==0){
             latched[code]=if(down)k else 0
             pump?.key(k,down && !e.isCanceled,e.eventTime)
@@ -459,12 +498,19 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
     override fun onMotionEvent(event:MotionEvent) {
         if(!mouse || !event.isFromSource(InputDevice.SOURCE_MOUSE)) return
         if(event.actionMasked==MotionEvent.ACTION_SCROLL){
-            pump?.wheel(event.getAxisValue(MotionEvent.AXIS_VSCROLL).compareTo(0f),event.eventTime)
+            if(!cursorMode)pump?.wheel(event.getAxisValue(MotionEvent.AXIS_VSCROLL).compareTo(0f),event.eventTime)
             return
         }
         if(event.actionMasked==MotionEvent.ACTION_BUTTON_PRESS)layer?.key(-event.actionButton)
-        val mask=mouseButtons(event)
+        val mask=buttonState.read(event)
         val x=event.rawX; val y=event.rawY
+        if(onPanel(x,y,mask))return
+        if(cursorMode){
+            val box=target?.box?:return
+            if(box.contains(x.toInt(),y.toInt()) || mask==0)pump?.direct(x,y,mask,event.eventTime)
+        }else pump?.mouse(x,y,mask,event.eventTime)
+    }
+    private fun onPanel(x:Float,y:Float,mask:Int):Boolean{
         if(mask and 1!=0 && lastMask==0) {
             for((v,task) in clickRegions) {
                 v.getLocationOnScreen(loc)
@@ -477,8 +523,8 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
             }
         }
         lastMask=mask
-        if(swallowClick) { if(mask==0) swallowClick=false;return }
-        pump?.mouse(x,y,mask,event.eventTime)
+        if(swallowClick) { if(mask==0)swallowClick=false;return true }
+        return false
     }
     fun end() {
         android.util.Log.d("oryX","Session stopped")

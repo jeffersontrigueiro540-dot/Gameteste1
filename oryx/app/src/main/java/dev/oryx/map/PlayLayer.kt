@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
@@ -11,8 +12,23 @@ import android.view.View
 /** Optional, non-touchable pointer-capture surface. No global pointer settings. */
 class PlayLayer(
     c:Context,private val map:ControlMap,private val useCapture:Boolean,
-    private val pipe:InputPump,private val failed:()->Unit
+    private val pipe:InputPump,private val box:Rect,
+    private val hitPanel:(Float,Float,Int)->Boolean,private val failed:()->Unit
 ):View(c) {
+    private val art=CursorArt()
+    private val state=ButtonState()
+    private var free=false
+    private var mx=box.width()*.5f
+    private var my=box.height()*.5f
+    private var pressed=false
+    private var maskBefore=0
+    private var waitForRelease=false
+    fun cursor(open:Boolean){
+        free=open
+        pressed=false
+        waitForRelease=maskBefore!=0
+        invalidate()
+    }
     private var acquired=false
     private var requested=false
     var lastKey=""
@@ -64,10 +80,15 @@ class PlayLayer(
     override fun onCapturedPointerEvent(e:MotionEvent):Boolean {
         if(!useCapture || !isAttachedToWindow || !hasWindowFocus())return false
         if(e.actionMasked==MotionEvent.ACTION_SCROLL){
-            pipe.wheel(e.getAxisValue(MotionEvent.AXIS_VSCROLL).compareTo(0f),e.eventTime)
+            if(!free)pipe.wheel(e.getAxisValue(MotionEvent.AXIS_VSCROLL).compareTo(0f),e.eventTime)
             return true
         }
-        val mask=mouseButtons(e)
+        val mask=state.read(e)
+        maskBefore=mask
+        if(waitForRelease){
+            if(mask==0){waitForRelease=false;hitPanel(0f,0f,0)}
+            return true
+        }
         if(e.actionMasked==MotionEvent.ACTION_BUTTON_PRESS)key(-e.actionButton)
         var dx=0f;var dy=0f
         if(e.actionMasked==MotionEvent.ACTION_MOVE || e.actionMasked==MotionEvent.ACTION_HOVER_MOVE){
@@ -79,7 +100,16 @@ class PlayLayer(
                 dx+=e.getHistoricalAxisValue(xAxis,i);dy+=e.getHistoricalAxisValue(yAxis,i)
             }
         }
-        pipe.mouse(dx,dy,mask,e.eventTime,true)
+        if(free){
+            if(!dx.isFinite() || !dy.isFinite())return true
+            mx=(mx+dx*map.cursorSpeed).coerceIn(0f,box.width()-1f)
+            my=(my+dy*map.cursorSpeed).coerceIn(0f,box.height()-1f)
+            pressed=mask and 1!=0
+            val x=box.left+mx
+            val y=box.top+my
+            if(!hitPanel(x,y,mask))pipe.direct(x,y,mask,e.eventTime)
+            postInvalidateOnAnimation()
+        }else pipe.mouse(dx,dy,mask,e.eventTime,true)
         return true
     }
     override fun onDetachedFromWindow(){
@@ -87,8 +117,12 @@ class PlayLayer(
         super.onDetachedFromWindow()
     }
     override fun onDraw(canvas:Canvas){
-        if(map.invisible)return
         val d=resources.displayMetrics.density
+        if(free){
+            art.draw(canvas,map,mx,my,d,pressed)
+            return
+        }
+        if(map.invisible)return
         if(map.reticle){
             val x=width*.5f;val y=height*.5f
             val r=map.crossSize*d*.5f

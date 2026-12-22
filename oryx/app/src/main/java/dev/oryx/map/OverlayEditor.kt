@@ -91,12 +91,12 @@ class OverlayEditor(c:Context,private val profile:String,private val finishEdit:
         open("Adicionar controle"){
             put(c.btn("Novo botão",true){add(-1)},gap=8)
             for(i in m.enabled.indices)if(!m.enabled[i] && (i<=ControlMap.QUICK||i==ControlMap.CAMERA)){
-                put(c.btn("Restaurar "+Profiles.slot(i,m.fps)){
+                put(c.btn("Restaurar "+Profiles.slot(i,m)){
                     checkpoint()
                     m.enabled[i]=true
                     if(i==ControlMap.CAMERA)m.fps=true
                     else for(k in if(i==0)0..3 else (i+3)..(i+3)){
-                        val base=ControlMap().keys[k]
+                        val base=ControlMap().apply{if(m.xbox)xboxPreset()}.keys[k]
                         m.keys[k]=if(m.binding(base)<0)base else m.spare()
                     }
                     settings(i)
@@ -114,7 +114,7 @@ class OverlayEditor(c:Context,private val profile:String,private val finishEdit:
     private fun settings(slot:Int){
         selected=slot
         val c=context
-        open(Profiles.slot(slot,m.fps)){
+        open(Profiles.slot(slot,m)){
             fun bind(i:Int){
                 val prefix=if(i<4)Profiles.actions[i] else if(i==8)"Ataque rápido" else "Tecla"
                 put(c.btn(prefix+"   ·   "+Profiles.keyName(m.keys[i])){choose(i)},gap=6)
@@ -136,6 +136,24 @@ class OverlayEditor(c:Context,private val profile:String,private val finishEdit:
             var changed=false
             fun mark(){if(!changed){checkpoint();changed=true}}
             if(slot!=5){
+                val line=c.row()
+                val position=c.label("",12,MINT,true)
+                fun coordinates(){
+                    position.text="Centro   "+(1000*m.x[slot]).roundToInt()/10f+"%   ×   "+(1000*m.y[slot]).roundToInt()/10f+"%"
+                }
+                fun nudge(arrow:String,dx:Int,dy:Int){
+                    val b=c.btn(arrow){
+                        mark()
+                        val step=maxOf(1,c.dp(2))
+                        m.x[slot]=(m.x[slot]+dx*step/board.width.coerceAtLeast(1).toFloat()).coerceIn(.005f,.995f)
+                        m.y[slot]=(m.y[slot]+dy*step/board.height.coerceAtLeast(1).toFloat()).coerceIn(.005f,.995f)
+                        coordinates()
+                        redraw()
+                    }
+                    line.put(b,0,c.dp(37),1f,if(line.childCount==0)0 else 5)
+                }
+                nudge("←",-1,0);nudge("↑",0,-1);nudge("↓",0,1);nudge("→",1,0)
+                coordinates();put(position,gap=10);put(line,gap=6)
                 if(slot>0 && m.kind[slot] in intArrayOf(2,3,5)){
                     range("Sensibilidade",1,300,(m.gain[slot]*100).roundToInt()){mark();m.gain[slot]=it/100f}
                 }

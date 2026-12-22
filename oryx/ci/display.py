@@ -42,7 +42,7 @@ def main():
     fixture()
     shell("settings","put","secure","immersive_mode_confirmations","confirmed")
     print(adb("install","-g",d/"shizuku.apk"))
-    print(adb("install",d/"oryx-0.2.6-beta.apk"))
+    print(adb("install",d/"oryx-0.2.7-beta.apk"))
     shell("monkey","-p","moe.shizuku.privileged.api","1")
     time.sleep(3)
     shell("pm","grant",pkg,"moe.shizuku.manager.permission.API_V23")

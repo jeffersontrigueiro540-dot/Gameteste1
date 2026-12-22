@@ -83,7 +83,7 @@ class MainActivity:Activity() {
         val logo=ImageView(this).apply {setImageResource(R.drawable.ic_oryx); background=shape(PANEL,11);clipToOutline=true}
         bar.put(logo,dp(39),dp(39))
         bar.put(label("oryX",25,WHITE,true).apply { letterSpacing=-.05f },WRAP,WRAP,gap=9)
-        bar.put(label("0.2.6",12,BLUSH,true),0,WRAP,1f,8)
+        bar.put(label("0.2.7",12,BLUSH,true),0,WRAP,1f,8)
         val access=label(if(enabled) "Conectado" else "Acessos",13,if(enabled) MINT else BLUSH,true)
         access.setPadding(dp(14),dp(11),dp(14),dp(11))
         access.tap(PANEL,20,BORDER){setup()}
@@ -172,7 +172,9 @@ class MainActivity:Activity() {
         val controls=column()
         val section=row()
         section.put(label("Controles",18,WHITE,true),0,WRAP,1f)
-        section.put(label(if(layout.fps)"FPS" else "MOBA",12,BLUSH,true),WRAP,WRAP)
+        section.put(btn(modelName(layout)+"  ▾"){models()}.apply{
+            textSize=13f;minHeight=0;setTextColor(BLUSH)
+        },WRAP,dp(34))
         controls.put(section,gap=18)
         val group=column().apply{background=shape(PANEL,17);setPadding(dp(4),dp(3),dp(4),dp(3))}
         fun setting(icon:String,title:String,desc:String,task:()->Unit) {
@@ -260,7 +262,7 @@ class MainActivity:Activity() {
             }.onFailure { hint("Reabra o Shizuku e tente novamente.") }
         },gap=10)
         put(label("Acessibilidade",17,if(service)MINT else WHITE,true),gap=22)
-        note("Se tiver uma instalação antiga separada, desative o serviço dela. Escolha oryX 0.2.6 • Controles em Aplicativos instalados. O serviço identifica a janela ativa, mostra o editor e recebe comandos físicos. A permissão permite observar janelas. O app não salva textos, senhas ou imagens.")
+        note("Se tiver uma instalação antiga separada, desative o serviço dela. Escolha oryX 0.2.7 • Controles em Aplicativos instalados. O serviço identifica a janela ativa, mostra o editor e recebe comandos físicos. A permissão permite observar janelas. O app não salva textos, senhas ou imagens.")
         put(btn(if(service)"Gerenciar acessibilidade" else "Abrir acessibilidade",ok && !service){
             d.dismiss()
             runCatching{startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}.onFailure { hint("Abra Acessibilidade nos Ajustes do Android.") }
@@ -324,17 +326,52 @@ class MainActivity:Activity() {
             note("Confirme que escolheu o app correto. Use só em jogos que permitem mapeadores. O uso pode levar a punições, inclusive no Brawl Stars.")
             if(pkg in Profiles.browsers || Profiles.cloud(this@MainActivity))note("O perfil abrange o navegador inteiro. Entre na conta com o mapeamento pausado. Ative só dentro do jogo com controles de toque e encerre antes de trocar de aba.")
             if(layout.invisible)note("Modo invisível. Você precisa do teclado para pausar com F8 ou encerrar com Esc.")
+            if(layout.xbox)note("Clique esquerdo ou Z para RT. Clique direito ou V para LT. F10 alterna entre clique livre e controle.")
             note("Com o controle ativo, o mouse fica reservado ao oryX. Pressione F8 para liberar o cursor e usar os menus.")
             put(btn("Abrir e manter pausado",true){ d.dismiss(); open() },gap=16)
             put(btn("Usar janela aberta"){d.dismiss();attachOpen()},gap=9)
             put(btn("Voltar"){d.dismiss()},gap=9)
         }
     }
+    private fun modelName(m:ControlMap)=when{
+        m.xbox->"Xbox"
+        m.fps->"FPS"
+        else->"MOBA"
+    }
+    private fun selectModel(label:String){
+        val matches=Profiles.variants(this,name).firstOrNull{
+            it==label && modelName(Profiles.readVariant(this,name,it))==label
+        }
+        if(matches!=null){
+            Profiles.switch(this,name,matches)
+            render()
+        }else{
+            val m=ControlMap()
+            when(label){
+                "Xbox"->m.xboxPreset()
+                "FPS"->m.fpsPreset()
+            }
+            createNamed(label,m)
+        }
+    }
+    private fun models()=sheet("Modo de controle"){d->
+        note("Escolha um perfil para "+Profiles.title(this@MainActivity)+". Suas posições atuais ficam salvas no perfil anterior.")
+        fun model(id:String,title:String,desc:String){
+            put(btn(title,id==modelName(layout)){d.dismiss();selectModel(id)},gap=12)
+            note(desc)
+        }
+        model("Xbox","Controle Xbox · xCloud","Para botões de toque visíveis. M1 ou Z aciona RT e M2 ou V aciona LT. Use F9 para alinhar os círculos.")
+        model("FPS","FPS · Câmera livre","Mouse para olhar, M1 e M2 para segurar os botões na tela.")
+        model("MOBA","MOBA · Mira direcional","Mire o ataque e o Super com o mouse. Segure Q para arrastar o acessório.")
+        put(btn("Meus perfis"){variants()},gap=12)
+    }
     private fun help()=sheet("Como jogar"){_->
         note("Conecte o teclado e o mouse por USB ou Bluetooth. Abra o oryX na tela que vai usar e escolha Celular ou Samsung DeX. No monitor, maximize a janela do jogo.")
         note("Abra o teste completo primeiro. Use Ajustar para arrastar os círculos até o centro dos botões reais. Salve e use Ativar. Cada perfil guarda suas próprias posições.")
         note("Na mira por cursor, aponte a partir do centro da tela. Segure o botão para mirar e solte para disparar. No modo Arrastar, o ponto de partida é onde você clicou.")
         note("F8 ativa ou pausa. F9 abre ou fecha o editor. Esc encerra o mapeamento. Pause antes de usar o chat, trocar de tela ou navegar nos menus.")
+        note("F10 alterna entre Jogar e Cursor. Em Cursor, clique ou arraste com M1 na ponta da seta. Se F10 já tiver outra função, use o botão Cursor no painel.")
+        note("No Xbox, alinhe M1 a RT e M2 a LT com F9. Z e V também acionam os gatilhos quando estiverem livres. A posição do controle virtual varia conforme a janela.")
         note("F6 recolhe o painel. F7 troca o perfil de personagem e pausa. No editor, toque em um círculo para configurar a tecla, o tipo e o tamanho. Use + Botão para criar ou restaurar controles.")
         note("Para mirar um acessório, segure Q e mova o mouse. Solte para usar. Espaço toca no ataque. A alternância mantém um toque até a próxima pressão.")
         note("Se o aplicativo pausar ao capturar o mouse, use Esc e desative Captura no menu Mouse. A velocidade da rede e do jogo é independente do mapeamento.")
@@ -350,9 +387,14 @@ class MainActivity:Activity() {
     private fun bindings() {
         sheet("Teclas e mouse"){d->
             note("Escolha uma ação e pressione uma tecla. Se ela estiver em uso, as duas trocam de lugar.")
+            if(layout.xbox){
+                note("As letras à esquerda são do controle virtual. Alinhe os dois analógicos e os botões com F9.")
+                choice("Z para RT e V para LT",layout.altTriggers){layout.altTriggers=it;persist()}
+                note("Se Z ou V já estiver em uso, a função escolhida por você tem prioridade.")
+            }
             for(i in layout.keys.indices){
                 if(!layout.present(i))continue
-                val title=if(i<4)Profiles.actions[i] else Profiles.slot(i-3,layout.fps)
+                val title=if(i<4)Profiles.actions[i] else Profiles.slot(i-3,layout)
                 val line=row()
                 line.put(label(title,15),0,WRAP,1f)
                 line.put(btn(Profiles.keyName(layout.keys[i])){
@@ -369,7 +411,7 @@ class MainActivity:Activity() {
                 d.dismiss();startActivity(Intent(this@MainActivity,BoardActivity::class.java).putExtra(BoardActivity.EDIT,true))
             },gap=16)
             put(btn("Restaurar teclas"){
-                val defaults=ControlMap().apply{if(layout.fps)fpsPreset()}
+                val defaults=ControlMap().apply{if(layout.xbox)xboxPreset() else if(layout.fps)fpsPreset()}
                 layout.keys.fill(0)
                 for(i in layout.keys.indices)if(layout.present(i)){
                     val k=defaults.keys[i]
@@ -383,16 +425,38 @@ class MainActivity:Activity() {
     private fun tuning()=sheet("Mouse e sensibilidade"){d->
         val m=layout.copy()
         fun save(){if(!isDestroyed && !isFinishing){Profiles.save(this@MainActivity,name,m);render()}}
-        val mode=btn(if(m.fps)"FPS   ·   Câmera livre" else "MOBA   ·   Mira direcional",true){}
-        mode.setOnClickListener{
-            m.fps=!m.fps;m.link()
-            mode.text=if(m.fps)"FPS   ·   Câmera livre" else "MOBA   ·   Mira direcional"
-            save()
+        put(btn("Modo de controle   ·   "+modelName(m)+"  ▾",true){d.dismiss();models()})
+        note("F10 alterna entre jogar e clicar na posição da seta. F8 pausa e libera o mouse do sistema.")
+        val preview=CursorPreview(this@MainActivity,m)
+        put(preview,h=dp(72),gap=12)
+        val options=row()
+        val style=btn(CursorArt.shapes[m.cursorStyle]){}
+        fun next(){
+            m.cursorStyle=(m.cursorStyle+1)%CursorArt.shapes.size
+            style.text=CursorArt.shapes[m.cursorStyle]
+            preview.invalidate()
         }
-        put(mode)
-        note("Toque no modo para trocar. A mudança mantém suas teclas. Use o perfil FPS em Configurações para renovar todo o layout.")
+        style.setOnClickListener{next()}
+        preview.setOnClickListener{next()}
+        options.put(style,0,dp(40),1f)
+        val tone=btn(CursorArt.names[m.cursorColor]){}
+        tone.setOnClickListener{
+            m.cursorColor=(m.cursorColor+1)%CursorArt.names.size
+            tone.text=CursorArt.names[m.cursorColor]
+            tone.setTextColor(CursorArt.ink(m.cursorColor))
+            preview.invalidate()
+        }
+        tone.setTextColor(CursorArt.ink(m.cursorColor))
+        options.put(tone,0,dp(40),1f,8)
+        put(options,gap=6)
+        range("Tamanho do cursor",12,48,m.cursorSize," dp"){m.cursorSize=it;preview.invalidate()}
+        range("Velocidade do cursor",10,300,(m.cursorSpeed*100).roundToInt()){m.cursorSpeed=it/100f}
+        choice("Iniciar com o cursor livre",m.startCursor){m.startCursor=it;save()}
+        note("O cursor personalizado aparece no modo Cursor com captura. Toque na amostra para trocar o desenho.")
         choice("Captura ao ativar F8",m.capture){m.capture=it;save()}
         note("Com captura, o cursor some e o movimento é relativo. Se o jogo perder o foco, desligue esta opção.")
+        range("Duração mínima do toque",0,90,m.minTouchMs," ms"){m.minTouchMs=it}
+        note("Ajuda a reconhecer cliques rápidos. Só adia a soltura de toques curtos. Zero desliga o ajuste.")
         choice("Arrastar a partir do clique",m.drag){m.drag=it;save()}
         choice("Inverter eixo Y",m.invert){m.invert=it;save()}
         choice("Aceleração adicional",m.accelerate){m.accelerate=it;save()}
@@ -402,7 +466,7 @@ class MainActivity:Activity() {
         range("Suavização",0,100,(m.smooth*100).roundToInt()){m.smooth=it/100f}
         range("Zona morta da mira",0,15,(m.dead*100).roundToInt()){m.dead=it/100f}
         range("Raio de movimento",35,200,(m.walkRadius*1000).roundToInt(),"‰"){m.walkRadius=it/1000f}
-        range("Raio da mira",35,200,(m.aimRadius*1000).roundToInt(),"‰"){m.aimRadius=it/1000f}
+        range(if(m.xbox)"Raio do analógico direito" else "Raio da mira",35,200,(m.aimRadius*1000).roundToInt(),"‰"){m.aimRadius=it/1000f}
         choice("Mira no centro",m.reticle){m.reticle=it;save()}
         range("Tamanho da mira",4,32,m.crossSize," dp"){m.crossSize=it}
         val colors=listOf("Verde","Branco","Rosa")
@@ -474,7 +538,13 @@ class MainActivity:Activity() {
                         sheet("Vincular ao Chrome"){
                             confirm->
                             note("Deixe o jogo aberto no Chrome. Depois de vincular, clique na janela do Chrome no celular ou no monitor. O painel começa pausado. F8 libera o mouse para os menus. Encerre antes de trocar de aba ou digitar dados pessoais.")
-                            put(btn("Vincular e aguardar",true){
+                            put(btn("Vincular com Xbox",true){
+                                confirm.dismiss()
+                                selectModel("Xbox")
+                                attachOpen()
+                            },gap=12)
+                            note("Use com os botões de toque do Xbox visíveis. F9 ajusta as posições. F10 abre o cursor para os menus.")
+                            put(btn("Vincular e aguardar"){
                                 confirm.dismiss()
                                 attachOpen()
                             },gap=12)
@@ -577,12 +647,15 @@ class MainActivity:Activity() {
             put(btn("Criar perfil FPS"){
                 createNamed("FPS",ControlMap().apply{fpsPreset()});d.dismiss()
             },gap=7)
+            put(btn("Criar perfil Xbox"){
+                createNamed("Xbox",ControlMap().apply{xboxPreset()});d.dismiss()
+            },gap=7)
             put(btn("Criar perfil MOBA"){
                 createNamed("MOBA",ControlMap());d.dismiss()
             },gap=7)
             put(btn("Acessos do Android"){setup()},gap=7)
             put(btn("Ajuda e atalhos"){help()},gap=7)
-            note("oryX 0.2.6 beta  ·  Android 14+\nConfigurações locais. Sem acesso à internet.")
+            note("oryX 0.2.7 beta  ·  Android 14+\nConfigurações locais. Sem acesso à internet.")
         }
     }
     private fun createNamed(prefix:String,m:ControlMap){

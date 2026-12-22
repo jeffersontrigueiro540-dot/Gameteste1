@@ -14,6 +14,10 @@ public final class PointerEngine {
     private final float[] anchorX=new float[SLOTS],anchorY=new float[SLOTS];
     private final float[] grabX=new float[SLOTS],grabY=new float[SLOTS];
     private final boolean[] held=new boolean[CAMERA+3];
+    private final boolean[] alternateHeld=new boolean[2];
+    private final long[] started=new long[SLOTS],releaseAt=new long[SLOTS];
+    private int scheduled;
+    private boolean pointerDown;
     private final ControlMap layout;
     private final Receiver sink;
     private final float left,top,right,bottom,cx,cy,unit;
@@ -33,21 +37,73 @@ public final class PointerEngine {
         }
     }
     public int contacts(){return count;}
-    public boolean mapped(int key){return layout.binding(key)>=0;}
+    public boolean mapped(int key){return layout.binding(key)>=0 || layout.alternate(key)>=0;}
     public void key(int code,boolean down,long stamp){
         int binding=layout.binding(code);
-        if(binding<0||held[binding]==down)return;
-        when=stamp; held[binding]=down;
+        if(binding<0){
+            binding=layout.alternate(code);
+            if(binding<0 || alternateHeld[binding-FIRE]==down)return;
+            alternateHeld[binding-FIRE]=down;
+            if(held[binding])return;
+        }else{
+            if(held[binding]==down)return;
+            held[binding]=down;
+            if((binding==FIRE || binding==SUPER) && alternateHeld[binding-FIRE])return;
+        }
+        when=stamp;
         if(binding<4){walk();return;}
         int slot=binding-3;
         int kind=layout.kind[slot];
-        if(!down){ if(kind!=TOGGLE)end(slot); return; }
+        if(!down){
+            if(kind==HOLD)release(slot);
+            else if(kind!=TOGGLE && kind!=TAP)end(slot);
+            return;
+        }
+        if(releaseAt[slot]!=0)end(slot);
         if(kind==TOGGLE && index(slot)>=0){end(slot);return;}
         if(slot==QUICK && index(ATTACK)>=0)return;
         grabX[slot]=grabY[slot]=0;
         if(!start(slot))return;
-        if(kind==TAP)end(slot);
+        if(kind==TAP)release(slot);
         else if(kind==AIM && !layout.drag && aim(slot))send(MOTION);
+    }
+    /** The free cursor is mutually exclusive with game controls. Drag a
+     * single contact at the cursor's hotspot, without moving a camera stick. */
+    public void direct(float x,float y,int mask,long stamp) {
+        if(!Float.isFinite(x)||!Float.isFinite(y))return;
+        x=clamp(x,left,right);y=clamp(y,top,bottom);
+        when=stamp;
+        boolean pressed=(mask&1)!=0;
+        if(pressed&&!pointerDown) {
+            if(releaseAt[ATTACK]!=0)end(ATTACK);
+            pointerDown=startAt(ATTACK,x,y);
+        }else if(pointerDown){
+            int index=index(ATTACK);
+            if(index>=0 && position(index,x,y))send(MOTION);
+            if(!pressed){pointerDown=false;release(ATTACK);}
+        }
+    }
+    // Extend only very short taps. A press is never deferred and a new
+    // press flushes an outstanding release instead of losing the next edge.
+    private void release(int slot) {
+        if(index(slot)<0)return;
+        long deadline=started[slot]+layout.minTouchMs;
+        if(layout.minTouchMs<=0 || deadline<=when){end(slot);return;}
+        releaseAt[slot]=deadline;
+        scheduled|=1<<slot;
+    }
+    public long deadline(){
+        long next=Long.MAX_VALUE;
+        for(int bits=scheduled;bits!=0;bits&=bits-1)
+            next=Math.min(next,releaseAt[Integer.numberOfTrailingZeros(bits)]);
+        return next;
+    }
+    public void finishDue(long now){
+        when=now;
+        for(int bits=scheduled;bits!=0;bits&=bits-1){
+            int slot=Integer.numberOfTrailingZeros(bits);
+            if(releaseAt[slot]<=now)end(slot);
+        }
     }
     public void wheel(int sign,long stamp){
         if(sign==0)return;
@@ -102,13 +158,31 @@ public final class PointerEngine {
         }
         if(changed)send(MOTION);
         if(dx!=0||dy!=0){
-            if(layout.fps)look(CAMERA,dx,dy);
+            if(layout.fps){
+                if(layout.xbox)rightStick(dx,dy);
+                else look(CAMERA,dx,dy);
+            }
             for(int s=1;s<CAMERA;s++)if(layout.enabled[s]&&layout.kind[s]==LOOK&&held[s+3])look(s,dx,dy);
         }
         int flips=buttons^mask;
         for(int bit=1;bit<=16;bit<<=1)if((flips&bit)!=0&&(mask&bit)==0)key(-bit,false,stamp);
         for(int bit=1;bit<=16;bit<<=1)if((flips&bit)!=0&&(mask&bit)!=0)key(-bit,true,stamp);
         buttons=mask;
+    }
+    private void rightStick(float dx,float dy){
+        int i=index(CAMERA);
+        if(i<0){if(!start(CAMERA))return;i=index(CAMERA);}
+        // Stay inside the stick instead of swiping off its edge. A reversal
+        // starts at neutral, not at the far side of the previous stroke.
+        float oldX=xs[i]-anchorX[CAMERA],oldY=ys[i]-anchorY[CAMERA];
+        float retain=oldX*dx+oldY*dy<0?0:.80f;
+        float gain=layout.sensitivity*layout.gain[CAMERA]*2.6f;
+        float vx=oldX*retain+dx*gain,vy=oldY*retain+dy*gain;
+        float radius=unit*layout.aimRadius;
+        float length=(float)Math.sqrt(vx*vx+vy*vy);
+        float scale=length>radius?radius/length:1;
+        if(length<=layout.dead*unit)scale=0;
+        if(position(i,anchorX[CAMERA]+vx*scale,anchorY[CAMERA]+vy*scale))send(MOTION);
     }
     private void look(int slot,float dx,float dy){
         float g=layout.gain[slot]*layout.sensitivity;
@@ -126,7 +200,9 @@ public final class PointerEngine {
         when=stamp;
         try{ if(count>0)send(CANCEL); }
         finally{count=0;buttons=0;absoluteKnown=false;filteredX=filteredY=0;
-            cursorX=cx;cursorY=cy;java.util.Arrays.fill(held,false);}
+            cursorX=cx;cursorY=cy;java.util.Arrays.fill(held,false);
+            pointerDown=false;scheduled=0;java.util.Arrays.fill(releaseAt,0);
+            java.util.Arrays.fill(alternateHeld,false);}
     }
     private void walk(){
         int a=(held[RIGHT]?1:0)-(held[LEFT]?1:0);
@@ -147,9 +223,11 @@ public final class PointerEngine {
         else scale=Math.min(scale,layout.aimRadius*unit/distance);
         return position(i,anchorX[slot]+a*scale,anchorY[slot]+b*scale);
     }
-    private boolean start(int slot){
+    private boolean start(int slot){return startAt(slot,anchorX[slot],anchorY[slot]);}
+    private boolean startAt(int slot,float x,float y){
         if(index(slot)>=0||count==LIMIT)return false;
-        int i=count++;ids[i]=slot;xs[i]=anchorX[slot];ys[i]=anchorY[slot];
+        started[slot]=when;
+        int i=count++;ids[i]=slot;xs[i]=x;ys[i]=y;
         send(i==0?PRESS:JOIN|(i<<8));return true;
     }
     private static float clamp(float value,float low,float high) {
@@ -161,6 +239,7 @@ public final class PointerEngine {
         xs[i]=x; ys[i]=y; return true;
     }
     private void end(int slot) {
+        scheduled&=~(1<<slot);releaseAt[slot]=0;
         int i=index(slot);
         if(i<0) return;
         send(count==1?RELEASE:LEAVE|(i<<8));

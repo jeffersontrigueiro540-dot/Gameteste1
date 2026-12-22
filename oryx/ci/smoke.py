@@ -48,7 +48,7 @@ def coords(label):
             if n.get("text","").split()==label.split():
                 l,t,r,b=map(int,re.findall(r"\d+",n.get("bounds")))
                 return ((l+r)//2,(t+b)//2)
-        if label in {"Criar perfil FPS","Latência","Refazer"} and retry in (1,3):
+        if label in {"Criar perfil FPS","Latência","Refazer","Vincular e aguardar","Abrir e manter pausado"} and retry in (1,3):
             shell("input","swipe",500,1700,500,800,350)
         time.sleep(1)
     print([n.get("text") for n in root.iter() if n.get("text")])
@@ -169,7 +169,7 @@ def main():
         shell("settings","put","secure","immersive_mode_confirmations","confirmed")
         time.sleep(6)
         print(adb("install","-g","testing/shizuku.apk"))
-        print(adb("install","testing/oryx-0.2.6-beta.apk"))
+        print(adb("install","testing/oryx-0.2.7-beta.apk"))
         shell("am","start","-W","-n","dev.oryx.map.v21/dev.oryx.map.MainActivity")
         time.sleep(1.4)
         check_activity("MainActivity")

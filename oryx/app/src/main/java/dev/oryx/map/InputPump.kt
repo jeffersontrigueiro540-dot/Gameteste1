@@ -76,10 +76,12 @@ class InputPump(
     fun key(code:Int,down:Boolean,stamp:Long)=offer(0,code,down,0f,0f,stamp)
     fun mouse(x:Float,y:Float,buttons:Int,stamp:Long,relative:Boolean=false)=offer(if(relative)2 else 1,buttons,false,x,y,stamp)
     fun wheel(sign:Int,stamp:Long)=offer(3,sign,false,0f,0f,stamp)
+    fun direct(x:Float,y:Float,mask:Int,stamp:Long)=offer(4,mask,false,x,y,stamp)
+    fun switchMode()=offer(5,0,false,0f,0f,SystemClock.uptimeMillis())
     private var previousMask=0
     private fun offer(type:Int,code:Int,down:Boolean,x:Float,y:Float,stamp:Long) {
         val arrival=SystemClock.uptimeMillis()
-        val pointer=type==1||type==2
+        val pointer=type==1||type==2||type==4
         synchronized(lock) {
             if(closed.get())return
             val last=queue.peekLast()
@@ -91,11 +93,27 @@ class InputPump(
             if(queue.size>=96){fail("Entrada sobrecarregada. Controle pausado.");return}
             val item=free.pollFirst()?:Sample()
             item.type=type;item.code=code;item.down=if(pointer) code!=previousMask else down
-            if(pointer)previousMask=code
+            if(pointer || type==5)previousMask=code
             item.x=x;item.y=y;item.stamp=stamp;item.arrived=arrival
             queue.addLast(item)
             if(!posted){posted=true;worker.post(drain)}
         }
+    }
+    private var scheduled=Long.MAX_VALUE
+    private val release=Runnable{
+        if(!closed.get())try{
+            scheduled=Long.MAX_VALUE
+            arrived=SystemClock.uptimeMillis()
+            engine.finishDue(arrived)
+            scheduleRelease()
+        }catch(_:Exception){fail("Liberação interrompida. Confira a janela.")}
+    }
+    private fun scheduleRelease(){
+        val next=engine.deadline()
+        if(scheduled==next)return
+        if(scheduled!=Long.MAX_VALUE)worker.removeCallbacks(release)
+        scheduled=next
+        if(next!=Long.MAX_VALUE)worker.postAtTime(release,next)
     }
     private val idle=Runnable {
         if(!closed.get())try{
@@ -117,10 +135,13 @@ class InputPump(
                     1->engine.mouse(s.x,s.y,s.code,s.stamp)
                     2->engine.relative(s.x,s.y,s.code,s.stamp)
                     3->engine.wheel(s.code,s.stamp)
+                    4->engine.direct(s.x,s.y,s.code,s.stamp)
+                    5->{worker.removeCallbacks(idle);engine.cancel(s.stamp)}
                 }
                 flush()
-                if(profile.fps && s.type in 1..2){
-                    worker.removeCallbacks(idle);worker.postDelayed(idle,100)
+                if(profile.minTouchMs>0)scheduleRelease()
+                if(profile.fps && s.type in 1..2 && (s.type==1 || s.x!=0f || s.y!=0f)){
+                    worker.removeCallbacks(idle);worker.postDelayed(idle,if(profile.xbox)64L else 100L)
                 }
                 synchronized(lock){free.add(s)}
             }
@@ -132,6 +153,7 @@ class InputPump(
     fun stop(after:()->Unit={}){
         if(!closed.compareAndSet(false,true)){main.post{after()};return}
         worker.removeCallbacks(idle)
+        worker.removeCallbacks(release)
         worker.post {
             runCatching{remote.close()}
             thread.quitSafely();main.post{after()}

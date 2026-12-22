@@ -28,10 +28,44 @@ class Board(c:Context,val map:ControlMap,val mode:BoardMode):View(c) {
     var onPick:((Int,Boolean)->Unit)?=null
     private var moving=false
     private val latched=IntArray(512)
+    private var taps=0
+    private var echoAt=0L
+    private var echoX=0f
+    private var echoY=0f
+    private var echo=""
+    private val buttonState=ButtonState()
+    private val due=object:Runnable {
+        override fun run(){
+            local?.finishDue(SystemClock.uptimeMillis())
+            nextRelease()
+        }
+    }
+    private fun nextRelease(){
+        if(map.minTouchMs<=0)return
+        removeCallbacks(due)
+        val next=local?.deadline()?:return
+        if(next!=Long.MAX_VALUE)postAtTimeLocal(next)
+    }
+    private fun postAtTimeLocal(next:Long){
+        postDelayed(due,maxOf(0L,next-SystemClock.uptimeMillis()))
+    }
+    private fun record(x:Float,y:Float){
+        if(mode!=BoardMode.LOCAL && mode!=BoardMode.LIVE)return
+        taps++
+        echoAt=SystemClock.uptimeMillis()
+        echoX=x;echoY=y
+        val slot=map.x.indices.filter{map.enabled[it] && it!=5}.minByOrNull{
+            hypot(map.x[it]*width-x,map.y[it]*height-y)
+        }
+        val tag=if(slot!=null && hypot(map.x[slot]*width-x,map.y[slot]*height-y)<.065f*min(width,height))
+            Profiles.slot(slot,map) else "Tela"
+        echo="$tag   ·   $taps "+if(taps==1)"toque" else "toques"
+        postInvalidateDelayed(330)
+    }
     private val lift=Runnable{local?.liftCamera(SystemClock.uptimeMillis())}
     private fun code(slot:Int):String=when(slot){
         0 -> (0..3).joinToString("") { Profiles.keyName(map.keys[it]) }.take(8)
-        ControlMap.CAMERA -> "FPS"
+        ControlMap.CAMERA -> if(map.xbox)"Mouse" else "FPS"
         else -> Profiles.keyName(map.keys[slot+3]).take(10)
     }
     private val cached=Array(ControlMap.SLOTS){code(it)}
@@ -58,6 +92,7 @@ class Board(c:Context,val map:ControlMap,val mode:BoardMode):View(c) {
             touches.clear()
             local=PointerEngine(map,0,0,w,h) { action,n,ids,x,y,_ ->
                 touches.clear()
+                if((action and 255)==0 || (action and 255)==5)record(x[action ushr 8],y[action ushr 8])
                 if((action and 255)!=MotionEvent.ACTION_CANCEL) for(i in 0 until n) {
                     if(!upAt(action,i)) touches.put(ids[i],x[i],y[i])
                 }
@@ -79,6 +114,7 @@ class Board(c:Context,val map:ControlMap,val mode:BoardMode):View(c) {
         if(e.repeatCount==0){
             latched[k]=if(down)key else 0
             engine.key(key,down && !e.isCanceled,e.eventTime)
+            nextRelease()
         }
         return true
     }
@@ -86,12 +122,13 @@ class Board(c:Context,val map:ControlMap,val mode:BoardMode):View(c) {
         pointerX=e.x; pointerY=e.y
         if(e.actionMasked==MotionEvent.ACTION_SCROLL){
             local?.wheel(e.getAxisValue(MotionEvent.AXIS_VSCROLL).compareTo(0f),e.eventTime)
-        }else local?.mouse(e.x,e.y,mouseButtons(e),e.eventTime)
-        if(map.fps){removeCallbacks(lift);postDelayed(lift,100)}
+        }else local?.mouse(e.x,e.y,buttonState.read(e),e.eventTime)
+        nextRelease()
+        if(map.fps){removeCallbacks(lift);postDelayed(lift,if(map.xbox)64L else 100L)}
         postInvalidateOnAnimation()
     }
     fun resetInput() {
-        removeCallbacks(lift);latched.fill(0)
+        removeCallbacks(lift);removeCallbacks(due);buttonState.reset();latched.fill(0)
         local?.cancel(SystemClock.uptimeMillis())
         touches.clear(); invalidate()
     }
@@ -142,6 +179,8 @@ class Board(c:Context,val map:ControlMap,val mode:BoardMode):View(c) {
                 // mapped touch and must never count towards the measurement.
                 if(!e.isFromSource(InputDevice.SOURCE_TOUCHSCREEN)) return true
                 Stats.received.add(e.eventTime,SystemClock.uptimeMillis())
+                if(e.actionMasked==MotionEvent.ACTION_DOWN || e.actionMasked==MotionEvent.ACTION_POINTER_DOWN)
+                    record(e.getX(e.actionIndex),e.getY(e.actionIndex))
             }
             touches.clear()
             if(e.actionMasked!=MotionEvent.ACTION_CANCEL) for(i in 0 until e.pointerCount) {
@@ -171,7 +210,7 @@ class Board(c:Context,val map:ControlMap,val mode:BoardMode):View(c) {
         val w=width.toFloat(); val h=height.toFloat()
         val s=scale
         if(s<=0f) return
-        if(edit) canvas.drawColor(0x59000000)
+        if(edit) canvas.drawColor(if(map.xbox)0x30000000 else 0x59000000)
         else if(mode==BoardMode.LIVE) canvas.drawColor(0xff101014.toInt())
         else {
             ink.style=Paint.Style.FILL; ink.shader=grid; ink.alpha=255
@@ -197,14 +236,14 @@ class Board(c:Context,val map:ControlMap,val mode:BoardMode):View(c) {
             val x=w*map.x[i]; val y=h*map.y[i]
             val held=touches.down(i) || i==1 && touches.down(5)
             val shade=if(held) MINT else if(i==1 || i==0 || picked==i) RED else 0xffd6d5df.toInt()
-            val radius=(if(i==0) 39f else if(i==1) 33f else 25f)*s*map.size[i]
-            if(i==0 || map.kind[i]==ControlMap.AIM || map.kind[i]==ControlMap.DRAG) {
+            val radius=(if(i==0)39f else if(i==1 && !map.xbox)33f else 25f)*s*map.size[i]*(if(map.xbox).77f else 1f)
+            if(i==0 || (map.xbox && i==ControlMap.CAMERA) || map.kind[i]==ControlMap.AIM || map.kind[i]==ControlMap.DRAG) {
                 val maxRange=if(i==0) map.walkRadius*h else map.aimRadius*h
                 val ring=if(edit) maxRange else max(maxRange,radius+12*s)
                 circle(canvas,x,y,ring,(shade and 0xffffff) or 0x17_000000)
                 circle(canvas,x,y,ring,(shade and 0xffffff) or 0x71_000000,1.5f*s)
             }
-            if(i==0 && !edit) {
+            if(i==0 && !edit && !map.xbox) {
                 canvas.save()
                 for(n in 0..3) {
                     ink.color=shade; ink.strokeWidth=2*s; ink.strokeCap=Paint.Cap.ROUND
@@ -218,9 +257,17 @@ class Board(c:Context,val map:ControlMap,val mode:BoardMode):View(c) {
             circle(canvas,x,y,radius,shade,1.8f*s)
             val legend=if(edit)code(i) else cached[i]
             text(canvas,legend,x,y,min(19f*s,radius*2.65f/max(1,legend.length)),if(i==1 || held) Color.BLACK else WHITE)
-            if(edit && (picked==-1 || i==picked)) {
-                val tag=Profiles.slot(i,map.fps)
-                text(canvas,tag,x,(y-radius-16*s).coerceAtLeast(11*s),14f*s,WHITE)
+            if((edit || map.xbox && !mini) && (picked==-1 || i==picked) &&
+                (!map.xbox || i !in 12..15 || picked==i)) {
+                val tag=Profiles.slot(i,map)
+                val fs=(if(map.xbox)11f else 14f)*s
+                val ty=(y-radius-(if(map.xbox)9f else 16f)*s).coerceAtLeast(11*s)
+                if(map.xbox){
+                    val rw=fs*(tag.length*.31f+.55f)
+                    ink.style=Paint.Style.FILL;ink.color=0xde101016.toInt()
+                    canvas.drawRoundRect(x-rw,ty-fs*.65f,x+rw,ty+fs*.65f,fs*.35f,fs*.35f,ink)
+                }
+                text(canvas,tag,x,ty,fs,WHITE)
             }
             if(opacity<1f)canvas.restore()
         }
@@ -232,6 +279,10 @@ class Board(c:Context,val map:ControlMap,val mode:BoardMode):View(c) {
             }
             circle(canvas,x,y,10*s,MINT)
             circle(canvas,x,y,17*s,MINT,1.4f*s)
+        }
+        if(taps>0){
+            if(SystemClock.uptimeMillis()-echoAt<320)circle(canvas,echoX,echoY,15*s,0xff94cdff.toInt(),2*s)
+            text(canvas,echo,cx,h*.713f,13*s,0xff94cdff.toInt())
         }
         if(mode==BoardMode.LOCAL && pointerX>=0) circle(canvas,pointerX,pointerY,6*s,WHITE,2*s)
     }
