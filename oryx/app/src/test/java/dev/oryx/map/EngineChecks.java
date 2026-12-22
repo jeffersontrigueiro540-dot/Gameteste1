@@ -84,13 +84,38 @@ public final class EngineChecks {
         }
         p.cancel(60000);check(c.active==0);
     }
+    static void advanced(){
+        ControlMap m=new ControlMap(); Capture c=new Capture();
+        int extra=m.add(-1);m.assign(extra+3,1051);m.kind[extra]=TOGGLE;
+        check(m.resolve(51,1000)==1051 && m.resolve(51,2000)==51);
+        int clone=m.add(extra);check(m.keys[clone+3]!=m.keys[extra+3]);m.remove(clone);
+        PointerEngine p=engine(m,c);
+        p.key(51,true,1);p.key(45,true,2);
+        float x=c.x[ACCESSORY],y=c.y[ACCESSORY];
+        p.relative(-40,30,0,3);check(close(c.x[ACCESSORY],x-40)&&close(c.y[ACCESSORY],y+30));
+        p.key(45,false,4);check(c.active==1);
+        p.key(62,true,5);check(c.active==1 && close(c.x[QUICK],1846));p.key(62,false,6);
+        p.key(1051,true,7);p.key(1051,false,8);check(c.active==2);
+        p.key(1051,true,9);p.key(1051,false,10);check(c.active==1);p.cancel(11);
+        m.assign(extra+3,WHEEL_UP);m.kind[extra]=HOLD;
+        m.fps=true;m.invert=true;m.vertical=.5f;m.horizontal=2;
+        p=engine(m,c);p.wheel(1,12);check(c.active==0 && close(c.x[extra],720));
+        p.relative(10,30,1,13);check(c.active==2&&close(c.y[CAMERA],445)&&close(c.x[CAMERA],1460));
+        for(int i=0;i<100;i++)p.relative(60,20,1,14+i);
+        p.liftCamera(114);check(c.active==1);p.relative(0,0,0,115);check(c.active==0);
+        while(m.add(-1)>0){} check(m.add(-1)==-1);
+        p=engine(m,c); for(int i=QUICK+1;i<CAMERA;i++)p.key(m.keys[i+3],true,116);
+        check(c.active==LIMIT);p.cancel(117);check(c.active==0);
+        m.fps=false;m.link();m.dead=.05f;
+        p=engine(m,c);p.relative(2,2,1,118);check(close(c.x[ATTACK],1846));p.cancel(119);
+    }
     static void metrics() {
         Latency stats=new Latency(); for(int i=1;i<=300;i++) stats.add(42,42+i);
         check(Arrays.equals(stats.snapshot(),new long[]{256,172,288}));
         stats.reset(); stats.add(23,20);check(stats.snapshot()[0]==0);
     }
     public static void main(String[] args) {
-        simultaneous(); recovery(); random(); metrics();
+        simultaneous(); recovery(); random(); advanced(); metrics();
         System.out.println(tests+" verificações OK");
     }
 }

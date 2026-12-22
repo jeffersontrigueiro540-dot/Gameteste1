@@ -108,3 +108,45 @@ class Glyph(c:Context,val icon:String,val shade:Int=WHITE):View(c) {
         }
     }
 }
+
+fun LinearLayout.range(title:String,lo:Int,hi:Int,current:Int,unit:String="%",change:(Int)->Unit){
+    val c=context
+    val line=c.row()
+    val value=c.label("$current$unit",14,BLUSH,true)
+    line.put(c.label(title,14),0,WRAP,1f)
+    line.put(value,WRAP,WRAP)
+    put(line,gap=14)
+    val seek=SeekBar(c)
+    seek.min=lo;seek.max=hi;seek.progress=current
+    seek.setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+        override fun onStartTrackingTouch(s:SeekBar){}
+        override fun onStopTrackingTouch(s:SeekBar){}
+        override fun onProgressChanged(s:SeekBar,p:Int,user:Boolean){
+            if(user){value.text="$p$unit";change(p)}
+        }
+    })
+    put(seek,h=c.dp(40))
+}
+fun LinearLayout.choice(title:String,initial:Boolean,changed:(Boolean)->Unit){
+    val c=context
+    val r=c.row()
+    val state=c.label("",13,MINT,true)
+    var on=initial
+    fun draw(){state.text=if(on)"Ligado" else "Desligado";state.setTextColor(if(on)MINT else SILVER)}
+    draw()
+    r.setPadding(c.dp(11),c.dp(10),c.dp(11),c.dp(10))
+    r.put(c.label(title,14,WHITE,true),0,WRAP,1f)
+    r.put(state,WRAP,WRAP,gap=5)
+    r.tap(TILE,12){on=!on;draw();changed(on)}
+    put(r,gap=8)
+}
+fun LinearLayout.mouseChoices(choose:(Int)->Unit){
+    val c=context
+    for(items in listOf(intArrayOf(-1,-2,-4,-8,-16),intArrayOf(-32,-64,59,113))){
+        val line=c.row()
+        items.forEachIndexed {i,k->
+            line.put(c.btn(Profiles.keyName(k)){choose(k)}.apply{setPadding(0,0,0,0);textSize=13f},0,c.dp(40),1f,if(i==0)0 else 4)
+        }
+        put(line,gap=6)
+    }
+}

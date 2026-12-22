@@ -32,6 +32,13 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
     private var session:Link?=null
     private var panel:View?=null
     private var wm:WindowManager?=null
+    private var layer:PlayLayer?=null
+    private var layerManager:WindowManager?=null
+    private var capturing=false
+    private var active=false
+    private var compact=false
+    private var fallback=false
+    private val latched=IntArray(512)
     private var editing=false
     private var mouse=false
     private var target:Target?=null
@@ -80,9 +87,9 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         mouse=pointer
     }
 
-    private inner class Link(val lab:Boolean,var launch:(()->Unit)?):ServiceConnection {
+    private inner class Link(val lab:Boolean,val pkg:String,val uid:Int,var launch:(()->Unit)?):ServiceConnection {
         val args=Shizuku.UserServiceArgs(ComponentName(this@MapperService,TouchBridge::class.java))
-            .processNameSuffix("touch").daemon(false).version(1)
+            .processNameSuffix("touch").daemon(false).version(2)
         var api:ITouch?=null
         override fun onServiceConnected(name:ComponentName,binder:IBinder) {
             h.post {
@@ -108,9 +115,14 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
     fun startSession(lab:Boolean,launch:()->Unit) {
         if(!allowed()) { hint("Autorize o oryX no Shizuku."); return }
         if(session!=null || closing) { hint("A sessão anterior ainda está ativa.");return }
-        val link=Link(lab,launch)
+        val pkg=if(lab)SELF else Profiles.game(this)
+        if(!lab && !Profiles.eligible(this,pkg)){hint("Escolha um jogo instalado e compatível.");return}
+        val uid=runCatching{packageManager.getPackageUid(pkg,0)}.getOrNull()?:return
+        val link=Link(lab,pkg,uid,launch)
+        compact=false;fallback=false
         session=link; seen=false; candidate=null
         Stats.clear()
+        Stats.label=if(lab)"Teste completo" else Profiles.title(this)
         h.postDelayed(armTimeout,20000)
         runCatching { Shizuku.bindUserService(link.args,link) }
             .onFailure { end(); hint("Não foi possível iniciar o serviço do Shizuku.") }
@@ -138,10 +150,16 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
     private fun findWindow(lab:Boolean):Target? {
         if(!power.isInteractive || guard.isDeviceLocked || lab && !BoardActivity.live) return null
         val sets=windowsOnAllDisplays
-        val wanted=if(lab) SELF else GAME
+        val wanted=session?.pkg?:return null
         for(i in 0 until sets.size()) {
             val list=sets.valueAt(i)
-            val win=list.firstOrNull { it.type==AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused && it.isActive } ?: continue
+            val win=if(capturing && target?.display==sets.keyAt(i)){
+                // The active capture layer may take keyboard focus. Never route
+                // to a different window underneath it, even within the same UID.
+                val first=list.firstOrNull{it.type==AccessibilityWindowInfo.TYPE_APPLICATION}?:return null
+                if(first.id!=target?.id || list.any{it.isFocused && it.type!=AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY && it.id!=first.id})return null
+                first
+            }else list.firstOrNull { it.type==AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused && it.isActive } ?: continue
             if(list.any{it.type==AccessibilityWindowInfo.TYPE_INPUT_METHOD}) return null
             val sameWindow = target?.id==win.id && target?.display==sets.keyAt(i)
             if(!sameWindow && win.getRoot(0)?.packageName?.toString()!=wanted) continue
@@ -179,12 +197,16 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         seen=true
         h.removeCallbacks(armTimeout)
         profile=Profiles.selected(this)
+        map=Profiles.read(this,profile)
         listen(true,true,false)
         showPanel(false)
     }
     private fun pause(after:()->Unit={}) {
         val old=pump
         pump=null
+        active=false
+        latched.fill(0)
+        dropLayer()
         lastMask=0
         swallowClick=false
         if(mouse) listen(session!=null,session!=null && target!=null,false)
@@ -200,9 +222,15 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         if(runCatching{findWindow(link.lab)}.getOrNull()!=win){ end(); return }
         map=Profiles.read(this,profile)
         lateinit var pipe:InputPump
-        pipe=InputPump(api,map,win.box,win.display,link.lab,{
+        pipe=InputPump(api,map,win.box,win.display,link.pkg,link.uid,{
             if(pump===pipe) {
-                listen(true,true,true)
+                active=true
+                val want=map.capture && !fallback
+                if(!installLayer(pipe,win,want) && want){
+                    fallback=true
+                    hint("Captura indisponível. Usando o cursor visível.")
+                }
+                listen(true,true,!capturing)
                 showPanel(false)
             }
         },{message->
@@ -210,6 +238,45 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         })
         pump=pipe
         pipe.start()
+    }
+    private fun dropLayer(){
+        val v=layer;layer=null;capturing=false
+        if(v!=null){
+            runCatching{if(v.hasPointerCapture())v.releasePointerCapture()}
+            runCatching{layerManager?.removeViewImmediate(v)}
+        }
+        layerManager=null
+    }
+    private fun installLayer(pipe:InputPump,win:Target,hide:Boolean):Boolean{
+        if(!hide && (map.invisible || !map.reticle && !map.telemetry && !map.showKeys))return true
+        val display=screens.getDisplay(win.display)?:return false
+        val type=WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+        try{
+            val c=createDisplayContext(display).createWindowContext(type,null)
+            val manager=c.getSystemService(WindowManager::class.java)!!
+            lateinit var v:PlayLayer
+            v=PlayLayer(c,map,hide,pipe){
+                if(layer===v && pump===pipe){
+                    fallback=true
+                    // On capture loss, release every contact. Never resume
+                    // automatically when the user switches to another app.
+                    pause()
+                    showPanel(false)
+                    hint("Captura recusada ou interrompida. F8 tenta com o cursor visível.")
+                }
+            }
+            val f=WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or (if(hide) WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM else WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+            val b=win.box
+            val lp=WindowManager.LayoutParams(b.width(),b.height(),type,f,PixelFormat.TRANSLUCENT)
+            lp.setFitInsetsTypes(0)
+            lp.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            lp.gravity=Gravity.LEFT or Gravity.TOP;lp.x=b.left;lp.y=b.top
+            if(map.fast)lp.preferredRefreshRate=display.supportedModes.maxOfOrNull{it.refreshRate}?:0f
+            layerManager=manager;layer=v;capturing=hide
+            manager.addView(v,lp)
+            return true
+        }catch(_:Exception){dropLayer();return false}
     }
     private fun toggle() {
         if(editing) return
@@ -226,13 +293,17 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         removePanel()
         clickRegions.clear()
         editing=edit
+        if(active && map.invisible && !edit)return
         val type=WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
         try {
             val c=createDisplayContext(display).createWindowContext(type,null)
             val manager=c.getSystemService(WindowManager::class.java)!!
             val part=if(edit) {
-                c.editor(profile,true){ saved ->
-                    if(saved && BoardActivity.live) BoardActivity.update?.invoke()
+                OverlayEditor(c,profile){ saved ->
+                    if(saved){
+                        map=Profiles.read(this,profile)
+                        if(BoardActivity.live) BoardActivity.update?.invoke()
+                    }
                     showPanel(false)
                 }
             } else c.row().apply {
@@ -245,9 +316,13 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
                     put(b,WRAP,c.dp(33),gap=if(childCount>0) 4 else 0)
                     clickRegions.add(b to task)
                 }
-                action(if(mouse) "Pausar" else "Ativar",true){toggle()}
-                action("Ajustar"){ pause(); showPanel(true) }
-                action("Sair"){ end(); if(BoardActivity.live) BoardActivity.exit?.invoke() }
+                if(compact)action("X",true){compact=false;showPanel(false)}
+                else{
+                    action(if(active)"Pausar" else "Ativar",true){toggle()}
+                    action("Ajustar"){pause();showPanel(true)}
+                    action("Sair"){end();if(BoardActivity.live)BoardActivity.exit?.invoke()}
+                    action("−"){compact=true;showPanel(false)}
+                }
             }
             val flags=WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
@@ -272,27 +347,47 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         val down=e.action==KeyEvent.ACTION_DOWN
         if(!down && pauseKeys.remove(code)) return true
         if(target==null || session==null) return false
-        if(code==KeyEvent.KEYCODE_F8 || code==KeyEvent.KEYCODE_F9 || code==KeyEvent.KEYCODE_ESCAPE) {
+        if(code in KeyEvent.KEYCODE_F6..KeyEvent.KEYCODE_F9 || code==KeyEvent.KEYCODE_ESCAPE) {
             if(down && e.repeatCount==0) {
                 pauseKeys.add(code)
                 when(code) {
+                    KeyEvent.KEYCODE_F6 -> if(!editing){compact=!compact;showPanel(false)}
+                    KeyEvent.KEYCODE_F7 -> if(!editing){
+                        pause()
+                        val v=Profiles.next(this,profile)
+                        map=Profiles.read(this,profile);fallback=false
+                        if(BoardActivity.live)BoardActivity.update?.invoke()
+                        compact=false;showPanel(false);hint("Perfil $v · F8 para ativar")
+                    }
                     KeyEvent.KEYCODE_F8 -> toggle()
-                    KeyEvent.KEYCODE_F9 -> { pause();showPanel(!editing) }
-                    else -> { end(); if(BoardActivity.live) BoardActivity.exit?.invoke() }
+                    KeyEvent.KEYCODE_F9 -> {pause();compact=false;showPanel(!editing)}
+                    else -> {end();if(BoardActivity.live)BoardActivity.exit?.invoke()}
                 }
             }
             return true
         }
-        if(!mouse || editing) return false
-        if(e.isFromSource(InputDevice.SOURCE_MOUSE) && code==KeyEvent.KEYCODE_BACK) return true
-        if(map.binding(code)<0 || !e.isFromSource(InputDevice.SOURCE_KEYBOARD)) return false
-        if(e.repeatCount==0) pump?.key(code,down && !e.isCanceled,e.eventTime)
+        if(editing)return (panel as? OverlayEditor)?.handle(e)==true
+        if(!active)return false
+        if(e.isFromSource(InputDevice.SOURCE_MOUSE) && code==KeyEvent.KEYCODE_BACK)return true
+        if(code !in latched.indices || !e.isFromSource(InputDevice.SOURCE_KEYBOARD))return false
+        val k=if(latched[code]!=0)latched[code] else map.resolve(code,Profiles.mods(e))
+        if(map.binding(k)<0)return false
+        if(e.repeatCount==0){
+            latched[code]=if(down)k else 0
+            pump?.key(k,down && !e.isCanceled,e.eventTime)
+            if(down)layer?.key(k)
+        }
         return true
     }
     private val hit=Rect()
     private val loc=IntArray(2)
     override fun onMotionEvent(event:MotionEvent) {
         if(!mouse || !event.isFromSource(InputDevice.SOURCE_MOUSE)) return
+        if(event.actionMasked==MotionEvent.ACTION_SCROLL){
+            pump?.wheel(event.getAxisValue(MotionEvent.AXIS_VSCROLL).compareTo(0f),event.eventTime)
+            return
+        }
+        if(event.actionMasked==MotionEvent.ACTION_BUTTON_PRESS)layer?.key(-event.actionButton)
         val mask=mouseButtons(event)
         val x=event.rawX; val y=event.rawY
         if(mask and 1!=0 && lastMask==0) {

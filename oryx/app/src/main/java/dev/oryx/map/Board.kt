@@ -24,10 +24,17 @@ class Board(c:Context,val map:ControlMap,val mode:BoardMode):View(c) {
     private var local:PointerEngine?=null
     private var pointerX=-1f
     private var pointerY=-1f
-    private val codes=Array(ControlMap.SLOTS) { slot ->
-        if(slot==0) (0..3).joinToString("") { Profiles.keyName(map.keys[it]) }.take(8)
-        else Profiles.keyName(map.keys[slot+3]).take(7)
+    var onStartDrag:(()->Unit)?=null
+    var onPick:((Int,Boolean)->Unit)?=null
+    private var moving=false
+    private val latched=IntArray(512)
+    private val lift=Runnable{local?.liftCamera(SystemClock.uptimeMillis())}
+    private fun code(slot:Int):String=when(slot){
+        0 -> (0..3).joinToString("") { Profiles.keyName(map.keys[it]) }.take(8)
+        ControlMap.CAMERA -> "FPS"
+        else -> Profiles.keyName(map.keys[slot+3]).take(10)
     }
+    private val cached=Array(ControlMap.SLOTS){code(it)}
     init {
         if(mini) {
             contentDescription="Posições dos controles. Toque para editar."
@@ -64,16 +71,27 @@ class Board(c:Context,val map:ControlMap,val mode:BoardMode):View(c) {
     }
     fun physicalKey(e:KeyEvent):Boolean {
         val engine=local ?: return false
-        if(!engine.mapped(e.keyCode)) return false
-        if(e.repeatCount==0) engine.key(e.keyCode,e.action==KeyEvent.ACTION_DOWN,e.eventTime)
+        val k=e.keyCode
+        if(k !in latched.indices)return false
+        val down=e.action==KeyEvent.ACTION_DOWN
+        val key=if(latched[k]!=0)latched[k] else map.resolve(k,Profiles.mods(e))
+        if(!engine.mapped(key))return false
+        if(e.repeatCount==0){
+            latched[k]=if(down)key else 0
+            engine.key(key,down && !e.isCanceled,e.eventTime)
+        }
         return true
     }
     fun mouse(e:MotionEvent) {
         pointerX=e.x; pointerY=e.y
-        local?.mouse(e.x,e.y,mouseButtons(e),e.eventTime)
+        if(e.actionMasked==MotionEvent.ACTION_SCROLL){
+            local?.wheel(e.getAxisValue(MotionEvent.AXIS_VSCROLL).compareTo(0f),e.eventTime)
+        }else local?.mouse(e.x,e.y,mouseButtons(e),e.eventTime)
+        if(map.fps){removeCallbacks(lift);postDelayed(lift,100)}
         postInvalidateOnAnimation()
     }
     fun resetInput() {
+        removeCallbacks(lift);latched.fill(0)
         local?.cancel(SystemClock.uptimeMillis())
         touches.clear(); invalidate()
     }
@@ -94,20 +112,27 @@ class Board(c:Context,val map:ControlMap,val mode:BoardMode):View(c) {
         if(edit) {
             when(e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    picked=-1
+                    picked=-1;moving=false
                     var best=max(context.dp(34).toFloat(),scale*43)
-                    for(i in map.x.indices) {
+                    for(i in map.x.indices.reversed()) {
+                        if(!map.enabled[i]||i==5)continue
                         val x=map.x[i]*width-e.x
                         val y=map.y[i]*height-e.y
                         val d=hypot(x,y)
                         if(d<best) { best=d; picked=i; offsetX=x; offsetY=y }
                     }
+                    if(picked>=0)onStartDrag?.invoke()
                 }
                 MotionEvent.ACTION_MOVE -> if(picked>=0) {
+                    if(!moving && hypot(e.x+offsetX-map.x[picked]*width,e.y+offsetY-map.y[picked]*height)<context.dp(4))return true
+                    moving=true
                     map.x[picked]=((e.x+offsetX)/width).coerceIn(.025f,.975f)
                     map.y[picked]=((e.y+offsetY)/height).coerceIn(.04f,.96f)
                 }
-                MotionEvent.ACTION_CANCEL,MotionEvent.ACTION_UP -> picked=-1
+                MotionEvent.ACTION_CANCEL,MotionEvent.ACTION_UP -> {
+                    val i=picked; picked=-1
+                    if(i>=0 && (moving||e.actionMasked==MotionEvent.ACTION_UP))onPick?.invoke(i,moving)
+                }
             }
         } else if(mode==BoardMode.LOCAL && e.isFromSource(InputDevice.SOURCE_MOUSE)) {
             mouse(e)
@@ -138,6 +163,10 @@ class Board(c:Context,val map:ControlMap,val mode:BoardMode):View(c) {
         ink.typeface=type; ink.textSize=size
         c.drawText(s,x,y-(ink.descent()+ink.ascent())*.5f,ink)
     }
+    fun reload(other:ControlMap){
+        map.restore(other);for(i in cached.indices)cached[i]=code(i)
+        invalidate()
+    }
     override fun onDraw(canvas:Canvas) {
         val w=width.toFloat(); val h=height.toFloat()
         val s=scale
@@ -162,11 +191,14 @@ class Board(c:Context,val map:ControlMap,val mode:BoardMode):View(c) {
             for(i in 0..3) { canvas.drawLine(cx+16*s,cy,cx+32*s,cy,ink); canvas.rotate(90f,cx,cy) }
         }
         for(i in map.x.indices) {
+            if(!map.enabled[i]||i==5)continue
+            val opacity=map.opacity[i]
+            if(opacity<1f)canvas.saveLayerAlpha(0f,0f,w,h,(255*opacity).toInt())
             val x=w*map.x[i]; val y=h*map.y[i]
-            val held=touches.down(i)
+            val held=touches.down(i) || i==1 && touches.down(5)
             val shade=if(held) MINT else if(i==1 || i==0 || picked==i) RED else 0xffd6d5df.toInt()
-            val radius=(if(i==0) 39f else if(i==1) 33f else 25f)*s
-            if(i<=2) {
+            val radius=(if(i==0) 39f else if(i==1) 33f else 25f)*s*map.size[i]
+            if(i==0 || map.kind[i]==ControlMap.AIM || map.kind[i]==ControlMap.DRAG) {
                 val maxRange=if(i==0) map.walkRadius*h else map.aimRadius*h
                 val ring=if(edit) maxRange else max(maxRange,radius+12*s)
                 circle(canvas,x,y,ring,(shade and 0xffffff) or 0x17_000000)
@@ -184,11 +216,13 @@ class Board(c:Context,val map:ControlMap,val mode:BoardMode):View(c) {
             }
             circle(canvas,x,y,radius,if(held) MINT else if(i==1) RED else 0xe518171d.toInt())
             circle(canvas,x,y,radius,shade,1.8f*s)
-            text(canvas,codes[i],x,y,min(19f*s,radius*2.65f/max(1,codes[i].length)),if(i==1 || held) Color.BLACK else WHITE)
+            val legend=if(edit)code(i) else cached[i]
+            text(canvas,legend,x,y,min(19f*s,radius*2.65f/max(1,legend.length)),if(i==1 || held) Color.BLACK else WHITE)
             if(edit && (picked==-1 || i==picked)) {
-                val tag=Profiles.slots[i]
+                val tag=Profiles.slot(i,map.fps)
                 text(canvas,tag,x,(y-radius-16*s).coerceAtLeast(11*s),14f*s,WHITE)
             }
+            if(opacity<1f)canvas.restore()
         }
         for(i in 0..31) if(touches.down(i)) {
             val x=touches.xs[i]; val y=touches.ys[i]
@@ -201,25 +235,6 @@ class Board(c:Context,val map:ControlMap,val mode:BoardMode):View(c) {
         }
         if(mode==BoardMode.LOCAL && pointerX>=0) circle(canvas,pointerX,pointerY,6*s,WHITE,2*s)
     }
-}
-
-fun Context.editor(profile:String,overGame:Boolean,finishEdit:(Boolean)->Unit):FrameLayout {
-    val root=FrameLayout(this)
-    val map=Profiles.read(this,profile)
-    val board=Board(this,map,BoardMode.EDIT)
-    root.addView(board,FrameLayout.LayoutParams(MATCH,MATCH))
-    val top=row().apply {
-        setPadding(dp(6),dp(4),dp(6),dp(4))
-        background=shape(0xf5151519.toInt(),18,BORDER)
-        put(btn("Cancelar"){finishEdit(false)},WRAP,dp(40))
-        put(label(if(overGame) profile else "Arraste os botões",13,SILVER,true),WRAP,WRAP,gap=12)
-        put(btn("Salvar",true){
-            Profiles.save(this@editor,profile,map)
-            finishEdit(true)
-        },WRAP,dp(40),gap=12)
-    }
-    root.addView(top,FrameLayout.LayoutParams(WRAP,WRAP,Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply{topMargin=dp(10)})
-    return root
 }
 
 class BoardActivity:Activity() {
@@ -261,12 +276,16 @@ class BoardActivity:Activity() {
         }
         val name=Profiles.selected(this)
         if(intent.getBooleanExtra(EDIT,false)) {
-            setContentView(editor(name,false){ finish() })
+            setContentView(OverlayEditor(this,name){ finish() })
             return
         }
         val root=FrameLayout(this)
         val field=Board(this,Profiles.read(this,name),if(liveMode) BoardMode.LIVE else BoardMode.LOCAL)
         board=field
+        if(field.map.fast){
+            field.requestUnbufferedDispatch(InputDevice.SOURCE_CLASS_POINTER)
+            window.attributes=window.attributes.apply{preferredRefreshRate=display?.supportedModes?.maxOfOrNull{it.refreshRate}?:0f}
+        }
         root.addView(field,FrameLayout.LayoutParams(MATCH,MATCH))
         val back=btn("Voltar"){ finish() }
         root.addView(back,FrameLayout.LayoutParams(WRAP,dp(42),Gravity.TOP or Gravity.START).apply {
@@ -299,8 +318,7 @@ class BoardActivity:Activity() {
             update={
                 val profile=Profiles.read(this,Profiles.selected(this))
                 board?.let { view ->
-                    profile.x.copyInto(view.map.x)
-                    profile.y.copyInto(view.map.y)
+                    view.reload(profile)
                     view.invalidate()
                 }
             }
@@ -316,6 +334,7 @@ class BoardActivity:Activity() {
     }
     override fun onDestroy(){ handler.removeCallbacksAndMessages(null); super.onDestroy() }
     override fun dispatchKeyEvent(event:KeyEvent):Boolean {
+        if(intent.getBooleanExtra(EDIT,false))return super.dispatchKeyEvent(event)
         if(event.keyCode==KeyEvent.KEYCODE_ESCAPE && event.action==KeyEvent.ACTION_DOWN) {
             finish(); return true
         }

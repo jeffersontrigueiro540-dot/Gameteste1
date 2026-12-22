@@ -83,11 +83,28 @@ class MainActivity:Activity() {
         val logo=ImageView(this).apply {setImageResource(R.drawable.ic_oryx); background=shape(PANEL,11);clipToOutline=true}
         bar.put(logo,dp(39),dp(39))
         bar.put(label("oryX",25,WHITE,true).apply { letterSpacing=-.05f },0,WRAP,1f,9)
+        bar.put(label("0.2",12,BLUSH,true),WRAP,WRAP,gap=8)
         val access=label(if(enabled) "Conectado" else "Acessos",13,if(enabled) MINT else BLUSH,true)
         access.setPadding(dp(14),dp(11),dp(14),dp(11))
         access.tap(PANEL,20,BORDER){setup()}
         bar.put(access,WRAP,dp(44))
         page.put(bar,h=dp(54))
+        val rail=row()
+        val nav=HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=false;addView(rail)}
+        fun tab(text:String,action:()->Unit){
+            val current=text=="Início"
+            rail.put(label(text,14,if(current)BLUSH else SILVER,true).apply{
+                gravity=Gravity.CENTER;setPadding(dp(11),0,dp(11),0)
+                tap(if(current)0xff351922.toInt() else Color.BLACK,12,task=action)
+            },WRAP,dp(38),gap=2)
+        }
+        tab("Início"){nav.smoothScrollTo(0,0)}
+        tab("Meus jogos"){games()}
+        tab("Mapeamento"){bindings()}
+        tab("Mouse"){tuning()}
+        tab("Desempenho"){latency()}
+        tab("Configurações"){settings()}
+        page.put(nav,gap=11)
         val body=if(wide) row().apply{gravity=Gravity.TOP} else column()
         val preview=column()
         preview.put(label("Brawl Stars",29,WHITE,true).apply { letterSpacing=-.04f },gap=10)
@@ -106,7 +123,7 @@ class MainActivity:Activity() {
             }
             tabs.put(option,0,dp(41),1f)
         }
-        preview.put(tabs,gap=17)
+        preview.put(tabs,gap=11)
         val editAction={ startActivity(Intent(this,BoardActivity::class.java).putExtra(BoardActivity.EDIT,true)) }
         val board=Board(this,layout,BoardMode.PREVIEW)
         board.isFocusable=true;board.setOnClickListener { editAction() }
@@ -120,24 +137,27 @@ class MainActivity:Activity() {
             }
             addView(tag,FrameLayout.LayoutParams(WRAP,dp(36),Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply{ topMargin=dp(10) })
             addOnLayoutChangeListener{ view,l,_,r,_,_,_,_,_ ->
-                val ideal=((r-l)*.49f).roundToInt().coerceIn(dp(140),dp(260))
+                val ideal=((r-l)*.49f).roundToInt().coerceIn(dp(135),dp(224))
                 if(view.layoutParams.height!=ideal) view.layoutParams=view.layoutParams.apply { height=ideal }
             }
         }
         preview.put(box,h=dp(177),gap=14)
         val actions=row()
         actions.put(btn("Testar"){testChoice()},0,dp(53),.78f)
-        actions.put(btn(if(enabled) "Abrir Brawl Stars" else "Configurar acesso",true){
+        actions.put(btn(if(enabled) "Abrir jogo" else "Configurar acesso",true){
             if(MapperService.current!=null && MapperService.allowed()) launch(false) else setup()
         },0,dp(53),1.54f,10)
         preview.put(actions,gap=14)
         val controls=column()
-        controls.put(label("Controles",19,WHITE,true),gap=if(wide) 20 else 24)
+        val section=row()
+        section.put(label("Controles",18,WHITE,true),0,WRAP,1f)
+        section.put(label(if(layout.fps)"FPS" else "MOBA",12,BLUSH,true),WRAP,WRAP)
+        controls.put(section,gap=18)
         val group=column().apply{background=shape(PANEL,17);setPadding(dp(4),dp(3),dp(4),dp(3))}
         fun setting(icon:String,title:String,desc:String,task:()->Unit) {
             if(group.childCount>0) group.put(View(this).apply {setBackgroundColor(BORDER)},h=1)
             val line=row().apply {
-                setPadding(dp(12),dp(13),dp(7),dp(13))
+                setPadding(dp(12),dp(10),dp(7),dp(10))
                 tap(PANEL,13,task=task)
                 put(Glyph(this@MainActivity,icon,BLUSH),dp(22),dp(22))
                 val content=column()
@@ -148,9 +168,8 @@ class MainActivity:Activity() {
             }
             group.put(line)
         }
-        setting("keyboard","Teclas e mouse",(0..3).joinToString(" "){Profiles.keyName(layout.keys[it])}+"    ·    "+
-            (4..7).joinToString("  "){Profiles.keyName(layout.keys[it])}){bindings()}
-        setting("sliders","Mira e movimento",sens(layout.sensitivity)+"    ·    "+if(layout.drag)"Arrastar" else "Direção do cursor"){tuning()}
+        setting("keyboard","Teclas e mouse","F8 ativa   ·   F9 edita   ·   Esc encerra"){bindings()}
+        setting("sliders","Mira e movimento",sens(layout.sensitivity)+"    ·    "+if(layout.capture)"Captura do mouse" else "Cursor visível"){tuning()}
         setting("pulse","Latência",if(Stats.sent.snapshot()[0]>0) Stats.summary(Stats.sent) else "Ver medições do último teste"){latency()}
         controls.put(group,gap=12)
         val help=label("Como jogar e pausar",14,SILVER,true).apply{
@@ -186,10 +205,10 @@ class MainActivity:Activity() {
         d.setOnKeyListener { _,code,e ->
             if(binding<0 || code==KeyEvent.KEYCODE_BACK) false
             else {
-                if(e.action==KeyEvent.ACTION_DOWN && e.repeatCount==0) {
-                    if(code==KeyEvent.KEYCODE_ESCAPE) bindings()
-                    else if(Profiles.assignable(code)) bind(code)
-                    else hint("Tecla reservada. Escolha outra.")
+                if(code==KeyEvent.KEYCODE_ESCAPE)bindings()
+                else {
+                    val k=Profiles.captureKey(e)
+                    if(k>0)bind(k)else if(k<0)hint("Tecla reservada. Escolha outra.")
                 }
                 true
             }
@@ -220,7 +239,7 @@ class MainActivity:Activity() {
             }.onFailure { hint("Reabra o Shizuku e tente novamente.") }
         },gap=10)
         put(label("Acessibilidade",17,if(service)MINT else WHITE,true),gap=22)
-        note("Escolha oryX em Aplicativos instalados. O serviço identifica a janela ativa, mostra o editor e recebe comandos físicos. A permissão permite observar janelas. O app não salva textos, senhas ou imagens.")
+        note("Desative a versão 0.1 e escolha oryX 0.2 • Controles em Aplicativos instalados. O serviço identifica a janela ativa, mostra o editor e recebe comandos físicos. A permissão permite observar janelas. O app não salva textos, senhas ou imagens.")
         put(btn(if(service)"Gerenciar acessibilidade" else "Abrir acessibilidade",ok && !service){
             d.dismiss()
             runCatching{startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}.onFailure { hint("Abra Acessibilidade nos Ajustes do Android.") }
@@ -242,9 +261,11 @@ class MainActivity:Activity() {
     private fun launch(lab:Boolean) {
         val service=MapperService.current
         if(service==null || !MapperService.allowed()) {setup();return}
+        val pkg=Profiles.game(this)
         val intent=if(lab) Intent(this,BoardActivity::class.java).putExtra(BoardActivity.LIVE,true)
-            else packageManager.getLaunchIntentForPackage(GAME)
-        if(intent==null){hint("Brawl Stars não está instalado neste perfil.");return}
+            else if(Profiles.cloud(this)) Intent(Intent.ACTION_VIEW,Uri.parse("https://www.xbox.com/play")).setPackage(pkg)
+            else packageManager.getLaunchIntentForPackage(pkg)
+        if(intent==null || !lab && !Profiles.eligible(this,pkg)){hint("Jogo indisponível. Confira Meus jogos.");return}
         if(lab) {
             // The lab controls its own lifecycle. Let the landscape activity
             // take focus first so the main screen cannot be mistaken for it.
@@ -260,7 +281,10 @@ class MainActivity:Activity() {
             }
         }
         sheet("Antes de abrir o jogo"){d->
-            note("Mapeadores externos podem contrariar as regras da Supercell e colocar sua conta em risco. A compatibilidade com o jogo não foi confirmada.")
+            note(Profiles.title(this@MainActivity)+"   ·   "+pkg)
+            note("Confirme que escolheu o app correto. Use só em jogos que permitem mapeadores. O uso pode levar a punições, inclusive no Brawl Stars.")
+            if(Profiles.cloud(this@MainActivity))note("O perfil abrange o navegador inteiro. Entre na conta com o mapeamento pausado. Ative só dentro do jogo com controles de toque e encerre antes de trocar de aba.")
+            if(layout.invisible)note("Modo invisível. Você precisa do teclado para pausar com F8 ou encerrar com Esc.")
             note("Com o controle ativo, o mouse fica reservado ao oryX. Pressione F8 para liberar o cursor e usar os menus.")
             put(btn("Abrir e manter pausado",true){ d.dismiss(); open() },gap=16)
             put(btn("Voltar"){d.dismiss()},gap=9)
@@ -271,7 +295,9 @@ class MainActivity:Activity() {
         note("Abra o teste completo primeiro. Use Ajustar para arrastar os círculos até o centro dos botões reais. Salve e use Ativar. Cada perfil guarda suas próprias posições.")
         note("Na mira por cursor, aponte a partir do centro da tela. Segure o botão para mirar e solte para disparar. No modo Arrastar, o ponto de partida é onde você clicou.")
         note("F8 ativa ou pausa. F9 abre ou fecha o editor. Esc encerra o mapeamento. Pause antes de usar o chat, trocar de tela ou navegar nos menus.")
-        note("Se o mouse estiver reservado, use o teclado ou toque na tela. Sair fecha o painel. Ao sair da janela, a sessão é encerrada.")
+        note("F6 recolhe o painel. F7 troca o perfil de personagem e pausa. No editor, toque em um círculo para configurar a tecla, o tipo e o tamanho. Use + Botão para criar ou restaurar controles.")
+        note("Para mirar um acessório, segure Q e mova o mouse. Solte para usar. Espaço toca no ataque. A alternância mantém um toque até a próxima pressão.")
+        note("Se o aplicativo pausar ao capturar o mouse, use Esc e desative Captura no menu Mouse. A velocidade da rede e do jogo é independente do mapeamento.")
     }
     private fun bind(code:Int) {
         if(binding<0) return
@@ -284,62 +310,72 @@ class MainActivity:Activity() {
     private fun bindings() {
         sheet("Teclas e mouse"){d->
             note("Escolha uma ação e pressione uma tecla. Se ela estiver em uso, as duas trocam de lugar.")
-            Profiles.actions.forEachIndexed { i,s ->
+            for(i in layout.keys.indices){
+                if(!layout.present(i))continue
+                val title=if(i<4)Profiles.actions[i] else Profiles.slot(i-3,layout.fps)
                 val line=row()
-                line.put(label(s,15),0,WRAP,1f)
+                line.put(label(title,15),0,WRAP,1f)
                 line.put(btn(Profiles.keyName(layout.keys[i])){
-                    sheet(s){_->
-                        note("Pressione uma tecla ou escolha um botão do mouse. Esc cancela.")
-                        val choices=row()
-                        for(k in intArrayOf(-1,-2,-4,-8,-16)) choices.put(btn(Profiles.keyName(k)){bind(k)}.apply { setPadding(0,0,0,0) },0,dp(45),1f,if(k==-1)0 else 5)
-                        put(choices,gap=13)
+                    sheet(title){_->
+                        note("Pressione uma tecla ou combine com Shift ou Ctrl. Esc cancela.")
+                        mouseChoices{bind(it)}
                         note("M1 esquerdo  ·  M2 direito  ·  M3 roda  ·  M4/M5 laterais")
                     }
                     binding=i
-                },dp(114),dp(44))
-                put(line,gap=8)
+                },dp(128),dp(43))
+                put(line,gap=6)
             }
-            put(btn("Restaurar teclas"){
-                ControlMap().keys.copyInto(layout.keys)
-                Profiles.save(this@MainActivity,name,layout);d.dismiss();render()
+            put(btn("Adicionar ou editar botões",true){
+                d.dismiss();startActivity(Intent(this@MainActivity,BoardActivity::class.java).putExtra(BoardActivity.EDIT,true))
             },gap=16)
+            put(btn("Restaurar teclas"){
+                val defaults=ControlMap().apply{if(layout.fps)fpsPreset()}
+                layout.keys.fill(0)
+                for(i in layout.keys.indices)if(layout.present(i)){
+                    val k=defaults.keys[i]
+                    layout.keys[i]=if(k!=0 && layout.binding(k)<0)k else layout.spare()
+                }
+                Profiles.save(this@MainActivity,name,layout);d.dismiss();render()
+            },gap=8)
         }
     }
     private fun sens(v:Float)=String.format(Locale.forLanguageTag("pt-BR"),"%.2f×",v)
-    private fun tuning()=sheet("Mira e movimento"){d->
+    private fun tuning()=sheet("Mouse e sensibilidade"){d->
         val m=layout.copy()
-        val mode=btn(""){}
-        fun redraw(){ mode.text=if(m.drag)"Mira • Arrastar" else "Mira • Direção do cursor" }
-        redraw()
-        mode.setOnClickListener{m.drag=!m.drag;redraw()}
-        put(mode)
-        note("Toque para alternar entre mirar a partir do centro da tela ou arrastar a partir do clique.")
-        fun slider(s:String,min:Int,max:Int,value:Int,fmt:(Int)->String,applyValue:(Int)->Unit) {
-            val line=row()
-            val result=label(fmt(value),14,BLUSH,true)
-            line.put(label(s,15),0,WRAP,1f)
-            line.put(result,WRAP,WRAP)
-            put(line,gap=18)
-            val seek=SeekBar(this@MainActivity)
-            seek.min=min;seek.max=max;seek.progress=value
-            seek.setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
-                override fun onStartTrackingTouch(s:SeekBar){}
-                override fun onStopTrackingTouch(s:SeekBar){}
-                override fun onProgressChanged(s:SeekBar,p:Int,user:Boolean){ result.text=fmt(p);applyValue(p) }
-            })
-            put(seek,h=dp(41))
+        fun save(){Profiles.save(this@MainActivity,name,m);render()}
+        val mode=btn(if(m.fps)"FPS   ·   Câmera livre" else "MOBA   ·   Mira direcional",true){}
+        mode.setOnClickListener{
+            m.fps=!m.fps;m.link()
+            mode.text=if(m.fps)"FPS   ·   Câmera livre" else "MOBA   ·   Mira direcional"
+            save()
         }
-        slider("Sensibilidade",25,300,(m.sensitivity*100).roundToInt(),{sens(it/100f)}){ m.sensitivity=it/100f }
-        val percent={ v:Int -> String.format(Locale.forLanguageTag("pt-BR"),"%.1f%%",v/10f) }
-        slider("Raio de movimento",35,200,(m.walkRadius*1000).roundToInt(),percent){m.walkRadius=it/1000f}
-        slider("Raio da mira",35,200,(m.aimRadius*1000).roundToInt(),percent){m.aimRadius=it/1000f}
-        note("Os raios usam o lado menor da janela como referência.")
-        put(btn("Salvar em $name",true){Profiles.save(this@MainActivity,name,m);d.dismiss();render()},gap=12)
-        put(btn("Restaurar ajustes"){
-            val original=ControlMap()
-            m.walkRadius=original.walkRadius;m.aimRadius=original.aimRadius;m.sensitivity=1f;m.drag=false
-            Profiles.save(this@MainActivity,name,m);d.dismiss();render()
-        },gap=8)
+        put(mode)
+        note("Toque no modo para trocar. A mudança mantém suas teclas. Use o perfil FPS em Configurações para renovar todo o layout.")
+        choice("Captura ao ativar F8",m.capture){m.capture=it;save()}
+        note("Com captura, o cursor some e o movimento é relativo. Se o jogo perder o foco, desligue esta opção.")
+        choice("Arrastar a partir do clique",m.drag){m.drag=it;save()}
+        choice("Inverter eixo Y",m.invert){m.invert=it;save()}
+        choice("Aceleração adicional",m.accelerate){m.accelerate=it;save()}
+        range("Sensibilidade geral",1,300,(m.sensitivity*100).roundToInt()){m.sensitivity=it/100f}
+        range("Horizontal",1,300,(m.horizontal*100).roundToInt()){m.horizontal=it/100f}
+        range("Vertical",1,300,(m.vertical*100).roundToInt()){m.vertical=it/100f}
+        range("Suavização",0,100,(m.smooth*100).roundToInt()){m.smooth=it/100f}
+        range("Zona morta da mira",0,15,(m.dead*100).roundToInt()){m.dead=it/100f}
+        range("Raio de movimento",35,200,(m.walkRadius*1000).roundToInt(),"‰"){m.walkRadius=it/1000f}
+        range("Raio da mira",35,200,(m.aimRadius*1000).roundToInt(),"‰"){m.aimRadius=it/1000f}
+        choice("Mira no centro",m.reticle){m.reticle=it;save()}
+        range("Tamanho da mira",4,32,m.crossSize," dp"){m.crossSize=it}
+        val colors=listOf("Verde","Branco","Rosa")
+        val color=btn("Mira   ·   "+colors[m.crossColor]){}
+        color.setOnClickListener{
+            m.crossColor=(m.crossColor+1)%colors.size;color.text="Mira   ·   "+colors[m.crossColor];save()
+        }
+        put(color,gap=8)
+        note("O editor F9 ajusta a sensibilidade por botão. Os raios são frações do lado menor da janela. As alterações são salvas ao fechar.")
+        put(btn("Concluir",true){d.dismiss()},gap=10)
+        d.setOnCancelListener{save()}
+        // Persist slider changes on exit, including the top close button.
+        d.setOnShowListener{d.setOnDismissListener{save();if(dialog===d)dialog=null}}
     }
     private fun latency()=sheet("Latência"){d->
         put(label("Entrada até o oryX",16,WHITE,true))
@@ -354,6 +390,175 @@ class MainActivity:Activity() {
         note(Stats.summary(Stats.received))
         note("Tempo até o toque chegar à tela de teste do oryX. Não mede o tempo do periférico, a imagem na tela ou o ping do jogo.")
         note("Últimas 256 amostras. P95 é o tempo que 95% delas não ultrapassaram.")
-        put(btn("Iniciar teste completo",true){d.dismiss();launch(true)},gap=17)
+        choice("Desempenho máximo",layout.fast){layout.fast=it;persist()}
+        note("Agrupa o toque inicial e o primeiro deslocamento no mesmo envio e solicita a maior taxa de tela disponível. Pode gastar mais bateria.")
+        choice("Medidor ao vivo",layout.telemetry){layout.telemetry=it;persist()}
+        val prefs=getSharedPreferences("bench",MODE_PRIVATE)
+        val previous=prefs.getString("last",null)
+        if(previous!=null)note("Referência salva\n"+previous)
+        put(btn("Salvar como referência"){
+            if(Stats.received.snapshot()[0]==0L)hint("Faça o teste completo primeiro.")
+            else {
+                prefs.edit().putString("last",Stats.label+"\n"+Stats.summary(Stats.received)).apply()
+                latency()
+            }
+        },gap=10)
+        put(btn("Iniciar teste completo",true){d.dismiss();launch(true)},gap=11)
+    }
+    private fun persist(){
+        Profiles.save(this,name,layout);render()
+    }
+    private fun games(){
+        val c=this
+        sheet("Meus jogos"){d->
+            note("Escolha o app que receberá os toques. Cada jogo tem perfis separados no celular e no DeX.")
+            for(pkg in Profiles.games(c)){
+                put(btn(Profiles.title(c,pkg),pkg==Profiles.game(c)){
+                    Profiles.choose(c,pkg);d.dismiss();render()
+                },gap=8)
+                put(label(pkg,12,SILVER),gap=5)
+            }
+            put(btn("+ Adicionar jogo"){picker(false)},gap=13)
+            put(btn("Xbox Cloud Gaming"){picker(true)},gap=8)
+            put(btn("Perfis de personagem"){variants()},gap=8)
+            val pkg=Profiles.game(c)
+            if(pkg!=GAME)put(btn("Remover jogo selecionado"){
+                sheet("Remover jogo?"){confirm->
+                    note("Isso apaga os perfis de "+Profiles.title(c,pkg)+" nas duas telas do oryX.")
+                    put(btn("Remover"){Profiles.removeGame(c,pkg);confirm.dismiss();render()},gap=12)
+                }
+            },gap=8)
+        }
+    }
+    private var installed:List<Pair<String,String>>?=null
+    private fun picker(cloud:Boolean){
+        val c=this
+        sheet(if(cloud)"Navegador para xCloud" else "Adicionar jogo"){d->
+            note(if(cloud)"O atalho abre xbox.com/play. Use apenas jogos com controles virtuais ajustáveis. O oryX não emula um gamepad."
+                else "Escolha um jogo com ícone no Android. Apps do sistema e perfis compartilhados podem ficar de fora. Confira o pacote antes de ativar.")
+            val input=EditText(c).apply{hint="Pesquisar";isSingleLine=true}
+            put(input,gap=7)
+            val list=column()
+            put(list,gap=9)
+            fun refresh(){
+                list.removeAllViews()
+                val q=input.text.toString().trim()
+                val items=installed
+                if(items==null){list.put(label("Buscando apps…",14,SILVER));return}
+                val result=items.filter{(pkg,title)->(!cloud||pkg in Profiles.browsers) && (title.contains(q,true)||pkg.contains(q,true))}
+                if(result.isEmpty())list.put(label("Nenhum app compatível.",14,SILVER))
+                for((pkg,title) in result){
+                    list.put(btn(title+"\n"+pkg){
+                        runCatching{Profiles.addGame(c,pkg,title,cloud)}.onSuccess{
+                            d.dismiss();render()
+                        }.onFailure{hint("Esse aplicativo não está disponível.")}
+                    }.apply{textSize=13f},gap=6)
+                }
+            }
+            input.addTextChangedListener(object:android.text.TextWatcher{
+                override fun afterTextChanged(s:android.text.Editable?){refresh()}
+                override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
+                override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){}
+            })
+            installed=null;refresh()
+            Thread{
+                val apps=runCatching{Profiles.installed(applicationContext)}.getOrDefault(emptyList())
+                runOnUiThread{if(!isDestroyed && dialog===d){installed=apps;refresh()}}
+            }.start()
+        }
+    }
+    private fun variants(){
+        val c=this
+        sheet("Perfis de personagem"){d->
+            note(Profiles.title(c)+"   ·   "+name+"   ·   F7 troca e pausa")
+            for(v in Profiles.variants(c,name)){
+                put(btn(v,Profiles.active(c,name)==v){
+                    Profiles.switch(c,name,v);d.dismiss();render()
+                },gap=7)
+            }
+            val input=EditText(c).apply{hint="Nome do perfil";isSingleLine=true;maxLines=1}
+            put(input,gap=11)
+            put(btn("Criar cópia do atual"){
+                runCatching{Profiles.create(c,name,input.text.toString().trim(),layout)}
+                    .onSuccess{d.dismiss();render()}.onFailure{hint("Use um nome único de 1 a 30 caracteres.")}
+            },gap=7)
+            if(Profiles.active(c,name)!=Profiles.DEFAULT)put(btn("Excluir perfil ativo"){
+                sheet("Excluir perfil?"){confirm->
+                    note(Profiles.active(c,name))
+                    put(btn("Excluir"){Profiles.delete(c,name);confirm.dismiss();render()},gap=10)
+                }
+            },gap=7)
+        }
+    }
+    @Suppress("DEPRECATION")
+    private fun settings(){
+        val c=this
+        sheet("Configurações"){d->
+            note(Profiles.title(c)+"   ·   "+name+"   ·   "+Profiles.active(c,name))
+            choice("Modo invisível",layout.invisible){layout.invisible=it;persist()}
+            note("Oculta painel, mira e indicadores após a ativação. F8 pausa e Esc encerra.")
+            choice("Exibir tecla pressionada",layout.showKeys){layout.showKeys=it;persist()}
+            choice("Medidor ao vivo",layout.telemetry){layout.telemetry=it;persist()}
+            put(btn("Perfis de personagem"){variants()},gap=12)
+            put(btn("Exportar perfil JSON"){
+                val i=Intent(Intent.ACTION_CREATE_DOCUMENT).apply{
+                    addCategory(Intent.CATEGORY_OPENABLE);type="application/json"
+                    putExtra(Intent.EXTRA_TITLE,"oryX-"+Profiles.active(c,name)+".json")
+                }
+                runCatching{startActivityForResult(i,25)}.onFailure{hint("Nenhum seletor de arquivo disponível.")}
+            },gap=7)
+            put(btn("Importar como novo perfil"){
+                val i=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="*/*"}
+                runCatching{startActivityForResult(i,26)}.onFailure{hint("Nenhum seletor disponível.")}
+            },gap=7)
+            put(btn("Criar perfil FPS"){
+                createNamed("FPS",ControlMap().apply{fpsPreset()});d.dismiss()
+            },gap=7)
+            put(btn("Criar perfil MOBA"){
+                createNamed("MOBA",ControlMap());d.dismiss()
+            },gap=7)
+            put(btn("Acessos do Android"){setup()},gap=7)
+            put(btn("Ajuda e atalhos"){help()},gap=7)
+            note("oryX 0.2.0 beta  ·  Android 14+\nConfigurações locais. Sem acesso à internet.")
+        }
+    }
+    private fun createNamed(prefix:String,m:ControlMap){
+        val names=Profiles.variants(this,name)
+        var i=1;var v=prefix
+        while(v in names){i++;v="$prefix $i"}
+        Profiles.create(this,name,v,m)
+        render()
+        hint("Perfil $v criado.")
+    }
+    @Deprecated("Android activity result")
+    override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
+        super.onActivityResult(requestCode,resultCode,data)
+        if(resultCode!=RESULT_OK || requestCode !in 25..26)return
+        val uri=data?.data?:return
+        if(uri.scheme!="content")return
+        val raw=Profiles.encode(Profiles.read(this,name))
+        val screen=name;val game=Profiles.game(this)
+        Thread{
+            val result=runCatching{
+                if(requestCode==25){
+                    checkNotNull(contentResolver.openOutputStream(uri,"wt")).use{it.write(raw.toByteArray())}
+                    null
+                }else{
+                    val bytes=checkNotNull(contentResolver.openInputStream(uri)).use{it.readNBytes(65537)}
+                    require(bytes.size<=65536)
+                    Profiles.decode(bytes.toString(Charsets.UTF_8))
+                }
+            }
+            runOnUiThread{
+                if(!isDestroyed && !isFinishing){
+                    result.onSuccess{m->
+                        if(m==null)hint("Perfil exportado.")
+                        else if(screen==name && game==Profiles.game(this)){
+                            dialog?.dismiss();createNamed("Importado",m)
+                        }else hint("Perfil alterado. Importe o arquivo novamente.")
+                    }.onFailure{hint("Arquivo inválido ou indisponível. Verifique o formato e o limite de 64 KB.")}
+                }
+            }
+        }.start()
     }
 }

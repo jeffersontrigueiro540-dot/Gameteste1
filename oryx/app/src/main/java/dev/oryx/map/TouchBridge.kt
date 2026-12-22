@@ -9,7 +9,7 @@ import android.view.MotionEvent
 import kotlin.system.exitProcess
 
 const val GAME = "com.supercell.brawlstars"
-const val SELF = "dev.oryx.map"
+const val SELF = "dev.oryx.map.v2"
 
 /**
  * Shizuku UserService, loaded only on explicit request. The app has no shell
@@ -30,8 +30,8 @@ class TouchBridge : ITouch.Stub() {
     private var stamp=0L
     private var token: IBinder?=null
     private var death: IBinder.DeathRecipient?=null
-    private val props=Array(ControlMap.SLOTS) { MotionEvent.PointerProperties().apply { toolType=MotionEvent.TOOL_TYPE_FINGER } }
-    private val coords=Array(ControlMap.SLOTS) { MotionEvent.PointerCoords().apply { size=.06f } }
+    private val props=Array(ControlMap.LIMIT) { MotionEvent.PointerProperties().apply { toolType=MotionEvent.TOOL_TYPE_FINGER } }
+    private val coords=Array(ControlMap.LIMIT) { MotionEvent.PointerCoords().apply { size=.06f } }
     private val inputClass by lazy { Class.forName("android.hardware.input.InputManagerGlobal") }
     private val input by lazy { inputClass.getMethod("getInstance").invoke(null) }
     private val submit by lazy {
@@ -47,14 +47,15 @@ class TouchBridge : ITouch.Stub() {
             .getMethod("getPackageUid",String::class.java,java.lang.Long.TYPE,Integer.TYPE)
             .invoke(pm,pkg,0L,user) as Int
     }
-    @Synchronized override fun open(lab:Boolean,screen:Int,left:Int,top:Int,width:Int,height:Int,client:IBinder):Int {
+    @Synchronized override fun open(pkg:String,expectedUid:Int,screen:Int,left:Int,top:Int,width:Int,height:Int,client:IBinder):Int {
         val caller=Binder.getCallingUid()
         val identity=Binder.clearCallingIdentity()
         try {
             if(caller<10000 || caller!=uid(SELF,caller/100000)) return 1
             reset()
-            val wanted=if(lab) caller else uid(GAME,caller/100000)
-            if(wanted<10000) return 2
+            if(pkg.length !in 3..255 || pkg=="moe.shizuku.privileged.api") return 2
+            val wanted=uid(pkg,caller/100000)
+            if(wanted%100000<10000 || wanted!=expectedUid || wanted/100000!=caller/100000) return 2
             if(screen<0 || left !in 0..32767 || top !in 0..32767 || width !in 2..32768 || height !in 2..32768) return 3
             if(input==null || submit.parameterCount!=3 || setDisplay.parameterCount!=1) return 4
             // Resolve event creation and display routing before the first command.
@@ -74,8 +75,8 @@ class TouchBridge : ITouch.Stub() {
         } catch(_:Exception) { reset(); return 4 }
         finally { Binder.restoreCallingIdentity(identity) }
     }
-    @Synchronized override fun frame(action:Int,n:Int,ids:IntArray,xs:FloatArray,ys:FloatArray,time:Long):Boolean {
-        if(owner!=Binder.getCallingUid() || target<0 || n !in 1..ControlMap.SLOTS ||
+    @Synchronized override fun frame(action:Int,n:Int,ids:IntArray,xs:FloatArray,ys:FloatArray,time:Long,follow:Boolean,nextX:Float,nextY:Float):Boolean {
+        if(owner!=Binder.getCallingUid() || target<0 || n !in 1..ControlMap.LIMIT ||
             minOf(ids.size,xs.size,ys.size)<n) return false
         val kind=action and 255
         val idx=action ushr 8
@@ -88,6 +89,8 @@ class TouchBridge : ITouch.Stub() {
             MotionEvent.ACTION_MOVE, MotionEvent.ACTION_CANCEL -> if(n!=count || idx!=0) return false
             else -> return false
         }
+        if(follow && ((kind!=MotionEvent.ACTION_DOWN && kind!=MotionEvent.ACTION_POINTER_DOWN) ||
+            !nextX.isFinite() || !nextY.isFinite() || nextX<l || nextX>=r || nextY<t || nextY>=b))return false
         var used=0
         for(i in 0 until n) {
             val id=ids[i]
@@ -110,6 +113,12 @@ class TouchBridge : ITouch.Stub() {
             }
             count=n
             if(!submitEvent(action,stamp)) { reset(); return false }
+            if(follow){
+                // An initial down and the following stick offset share a single
+                // IPC. Android still sees both events with the original timestamp.
+                coords[idx].x=nextX; coords[idx].y=nextY
+                if(!submitEvent(MotionEvent.ACTION_MOVE,stamp)){reset();return false}
+            }
             if(kind==MotionEvent.ACTION_UP || kind==MotionEvent.ACTION_CANCEL) count=0
             if(kind==MotionEvent.ACTION_POINTER_UP) {
                 count--
