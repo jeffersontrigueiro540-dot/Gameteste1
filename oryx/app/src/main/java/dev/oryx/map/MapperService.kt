@@ -94,6 +94,7 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         override fun onServiceConnected(name:ComponentName,binder:IBinder) {
             h.post {
                 if(session!==this || !binder.pingBinder()) return@post
+                android.util.Log.d("oryX","Service ready")
                 api=ITouch.Stub.asInterface(binder)
                 val start=launch
                 launch=null
@@ -120,6 +121,7 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         val uid=runCatching{packageManager.getPackageUid(pkg,0)}.getOrNull()?:return
         val link=Link(launchScreen,lab,pkg,uid,launch)
         compact=false;fallback=false
+        android.util.Log.d("oryX","Starting session")
         session=link; seen=false; candidate=null
         Stats.clear()
         Stats.label=if(lab)"Teste completo" else Profiles.title(this)
@@ -142,8 +144,13 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         h.removeCallbacks(inspect); h.post(inspect)
         if(!h.hasCallbacks(guardTask)) h.postDelayed(guardTask,800)
     }
+    private var appWindowId=-1
     override fun onAccessibilityEvent(event:AccessibilityEvent?) {
         if(session==null || event==null) return
+        if(event.eventType==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && event.windowId>=0){
+            if(event.packageName?.toString()==session?.pkg)appWindowId=event.windowId
+            else if(event.windowId==appWindowId)appWindowId=-1
+        }
         if(event.eventType==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
             event.eventType==AccessibilityEvent.TYPE_WINDOWS_CHANGED) recheck()
     }
@@ -165,7 +172,12 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
             }else list.firstOrNull { it.type==AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused && (it.isActive || screen==expected && screen!=Display.DEFAULT_DISPLAY) } ?: continue
             if(list.any{it.type==AccessibilityWindowInfo.TYPE_INPUT_METHOD}) return null
             val sameWindow = target?.id==win.id && target?.display==sets.keyAt(i)
-            if(!sameWindow && win.getRoot(0)?.packageName?.toString()!=wanted) continue
+            if(!sameWindow){
+                val root=win.getRoot(0)?:rootInActiveWindow?.takeIf{it.windowId==win.id}
+                if(root!=null){
+                    if(root.packageName?.toString()!=wanted)continue
+                }else if(appWindowId!=win.id || win.id<0)continue
+            }
             val box=Rect()
             win.getBoundsInScreen(box)
             if(box.width()<100 || box.height()<100 || box.left<0 || box.top<0) return null
@@ -190,6 +202,7 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         val link=session?:return
         if(link.api==null) return
         val found=runCatching{findWindow(link.lab)}.getOrNull()
+        if(link.pkg in Profiles.browsers && !seen)android.util.Log.d("oryX","Browser window detected="+(found!=null)+" event="+(appWindowId>=0))
         if(found==null) {
             candidate=null
             if(seen) suspendWindow()
@@ -448,7 +461,9 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         pump?.mouse(x,y,mask,event.eventTime)
     }
     fun end() {
+        android.util.Log.d("oryX","Session stopped")
         val link=session
+        appWindowId=-1
         session=null
         candidate=null
         seen=false
