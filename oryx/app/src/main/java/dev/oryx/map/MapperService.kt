@@ -87,7 +87,7 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         mouse=pointer
     }
 
-    private inner class Link(val lab:Boolean,val pkg:String,val uid:Int,var launch:(()->Unit)?):ServiceConnection {
+    private inner class Link(val launchScreen:Int,val lab:Boolean,val pkg:String,val uid:Int,var launch:(()->Unit)?):ServiceConnection {
         val args=Shizuku.UserServiceArgs(ComponentName(this@MapperService,TouchBridge::class.java))
             .processNameSuffix("touch").daemon(false).version(2)
         var api:ITouch?=null
@@ -112,18 +112,18 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
             runCatching { Shizuku.unbindUserService(args,this,true) }
         }
     }
-    fun startSession(lab:Boolean,launch:()->Unit) {
+    fun startSession(lab:Boolean,launchScreen:Int=-1,launch:()->Unit) {
         if(!allowed()) { hint("Autorize o oryX no Shizuku."); return }
         if(session!=null || closing) { hint("A sessão anterior ainda está ativa.");return }
         val pkg=if(lab)SELF else Profiles.game(this)
         if(!lab && !Profiles.eligible(this,pkg)){hint("Escolha um jogo instalado e compatível.");return}
         val uid=runCatching{packageManager.getPackageUid(pkg,0)}.getOrNull()?:return
-        val link=Link(lab,pkg,uid,launch)
+        val link=Link(launchScreen,lab,pkg,uid,launch)
         compact=false;fallback=false
         session=link; seen=false; candidate=null
         Stats.clear()
         Stats.label=if(lab)"Teste completo" else Profiles.title(this)
-        h.postDelayed(armTimeout,20000)
+        h.postDelayed(armTimeout,if(pkg in Profiles.browsers)120000L else 20000L)
         runCatching { Shizuku.bindUserService(link.args,link) }
             .onFailure { end(); hint("Não foi possível iniciar o serviço do Shizuku.") }
     }
@@ -152,6 +152,9 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         val sets=windowsOnAllDisplays
         val wanted=session?.pkg?:return null
         for(i in 0 until sets.size()) {
+            val screen=sets.keyAt(i)
+            val expected=session?.launchScreen?:-1
+            if(expected>=0 && screen!=expected)continue
             val list=sets.valueAt(i)
             val win=if(capturing && target?.display==sets.keyAt(i)){
                 // The active capture layer may take keyboard focus. Never route
@@ -159,7 +162,7 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
                 val first=list.firstOrNull{it.type==AccessibilityWindowInfo.TYPE_APPLICATION}?:return null
                 if(first.id!=target?.id || list.any{it.isFocused && it.type!=AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY && it.id!=first.id})return null
                 first
-            }else list.firstOrNull { it.type==AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused && it.isActive } ?: continue
+            }else list.firstOrNull { it.type==AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused && (it.isActive || screen==expected && screen!=Display.DEFAULT_DISPLAY) } ?: continue
             if(list.any{it.type==AccessibilityWindowInfo.TYPE_INPUT_METHOD}) return null
             val sameWindow = target?.id==win.id && target?.display==sets.keyAt(i)
             if(!sameWindow && win.getRoot(0)?.packageName?.toString()!=wanted) continue
@@ -373,7 +376,7 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
             if(!edit) part.measure(View.MeasureSpec.makeMeasureSpec(box.width(),View.MeasureSpec.AT_MOST),
                 View.MeasureSpec.makeMeasureSpec(box.height(),View.MeasureSpec.AT_MOST))
             lp.x=if(edit) box.left else box.centerX()-part.measuredWidth/2
-            lp.y=box.top+if(edit) 0 else c.dp(7)
+            lp.y=box.top+if(edit) 0 else if(session?.pkg.orEmpty() in Profiles.browsers)c.dp(68) else c.dp(7)
             wm=manager
             panel=part
             manager.addView(part,lp)

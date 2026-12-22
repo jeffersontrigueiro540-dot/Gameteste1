@@ -169,7 +169,7 @@ def main():
         shell("settings","put","secure","immersive_mode_confirmations","confirmed")
         time.sleep(6)
         print(adb("install","-g","testing/shizuku.apk"))
-        print(adb("install","testing/oryx-0.2.1-beta.apk"))
+        print(adb("install","testing/oryx-0.2.2-beta.apk"))
         shell("am","start","-W","-n","dev.oryx.map.v21/dev.oryx.map.MainActivity")
         time.sleep(1.4)
         check_activity("MainActivity")
@@ -261,6 +261,18 @@ def main():
         time.sleep(1)
         click("Meus jogos")
         shot("20-games")
+        coords("Google Chrome · usar aba aberta")
+        if "package:" in shell("pm","path","com.android.chrome"):
+            click("Google Chrome · usar aba aberta")
+            click("Vincular e aguardar")
+            time.sleep(2)
+            shell("monkey","-p","com.android.chrome","-c","android.intent.category.LAUNCHER","1")
+            time.sleep(6)
+            shot("21-chrome")
+            coords("Ativar")
+            print("OK: painel pausado no Chrome")
+        else:
+            print("Chrome ausente no emulador. Atalho verificado.")
     finally:
         shot("end")
         logs=shell("logcat","-d","-t","1600")
