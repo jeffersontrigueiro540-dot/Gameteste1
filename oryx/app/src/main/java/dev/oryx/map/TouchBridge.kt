@@ -47,6 +47,36 @@ class TouchBridge : ITouch.Stub() {
             .getMethod("getPackageUid",String::class.java,java.lang.Long.TYPE,Integer.TYPE)
             .invoke(pm,pkg,0L,user) as Int
     }
+    // Some desktop builds omit the focused app from the accessibility list.
+    // Accept only the selected package in this user's foreground task. This
+    // optional query returns geometry only and is never used on the input path.
+    private val taskService by lazy {
+        Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null)
+    }
+    private val focusedTask by lazy {
+        Class.forName("android.app.IActivityTaskManager").getMethod("getFocusedRootTaskInfo")
+    }
+    override fun focusedBounds(pkg:String,expectedUid:Int):IntArray {
+        val caller=Binder.getCallingUid()
+        val identity=Binder.clearCallingIdentity()
+        val empty=IntArray(0)
+        try {
+            val user=caller/100000
+            if(caller%100000<10000 || expectedUid/100000!=user || expectedUid%100000<10000 ||
+                pkg.length !in 3..255 || caller!=uid(SELF,user) || uid(pkg,user)!=expectedUid)return empty
+            val task=focusedTask.invoke(taskService)?:return empty
+            val cls=task.javaClass
+            val top=cls.getField("topActivity").get(task) as? android.content.ComponentName ?:return empty
+            if(top.packageName!=pkg || cls.getField("userId").getInt(task)!=user ||
+                !cls.getField("visible").getBoolean(task))return empty
+            val rect=cls.getField("bounds").get(task) as android.graphics.Rect
+            val screen=cls.getField("displayId").getInt(task)
+            val id=cls.getField("taskId").getInt(task)
+            if(screen<0 || id<0 || rect.isEmpty)return empty
+            return intArrayOf(screen,id,rect.left,rect.top,rect.right,rect.bottom)
+        }catch(_:Exception){return empty}
+        finally {Binder.restoreCallingIdentity(identity)}
+    }
     @Synchronized override fun open(pkg:String,expectedUid:Int,screen:Int,left:Int,top:Int,width:Int,height:Int,client:IBinder):Int {
         val caller=Binder.getCallingUid()
         val identity=Binder.clearCallingIdentity()

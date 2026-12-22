@@ -1,17 +1,17 @@
-# oryX 0.2.5 beta
+# oryX 0.2.6 beta
 
-No DeX, deixe o Chrome e o oryX no mesmo monitor. Em Meus jogos, selecione Google Chrome · usar aba aberta, toque em Vincular e aguardar e volte ao Chrome em até dois minutos. O painel começa pausado. Use F8 para liberar o cursor e Esc para sair antes de trocar de aba.
+No DeX, o painel acompanha a janela selecionada, inclusive se o oryX for aberto em outra tela. Para o Brawl Stars iniciado, use Abrir jogo → Usar janela aberta. Para o Chrome, use Meus jogos → Google Chrome · usar aba aberta → Vincular e aguardar. Clique dentro da janela desejada. Se o painel não aparecer, maximize a janela, feche o teclado virtual, use Procurar painel no oryX e volte ao jogo. O painel começa pausado. Use F8 para liberar o cursor e Esc para sair antes de trocar de aba.
 
-Ao trocar de janela, o controle pausa e libera as entradas. Volte ao jogo e aperte F8 para retomar. Esc encerra. Se o jogo for fechado, use Encerrar sessão anterior no oryX. O bloqueio da tela encerra a sessão.
+Ao trocar de janela, o controle pausa e libera as entradas. Volte ao jogo e aperte F8 para retomar. Esc encerra. Se o jogo for fechado, use Encerrar sessão no oryX. O bloqueio da tela encerra a sessão.
 
 Mapeador local de teclado e mouse para Android 14 ou posterior. Inclui um teste sem permissões, um laboratório de toques, perfis independentes para a tela do celular e o Samsung DeX e um editor sobre a janela do jogo. A compatibilidade com um jogo, browser ou modelo de aparelho específico precisa ser conferida no próprio dispositivo.
 
 ## Instalação e primeira partida
 
-1. Instale o APK **oryX 0.2.5**. A identificação desta beta é `dev.oryx.map.v21`. A 0.2 pode permanecer instalada com os ajustes antigos. A nova versão começa com ajustes novos. Desligue o serviço de acessibilidade anterior antes de ativar o da nova versão.
+1. Instale o APK **oryX 0.2.6**. Se você usa o APK assinado da 0.2.5, toque em Atualizar e mantenha os perfis. Não desinstale a versão anterior. Se tiver a 0.2.0 em outro pacote, desative o serviço dela antes de ativar o novo.
 2. Conecte teclado e mouse. Abra o oryX no monitor que vai usar e escolha **Celular** ou **Samsung DeX**. No DeX, maximize a janela. O mapeamento usa a tela e os limites da janela detectada. Se a janela mudar de tamanho, confira se as posições ainda coincidem.
 3. Em **Testar → Teste local**, confira teclas e posições. Segure W, clique e mova o mouse. Solte o botão sem soltar W. O movimento deve continuar aceso. O teste local usa o cursor comum.
-4. Para enviar toques, instale o [Shizuku](https://shizuku.rikka.app/download/) e siga o [guia de depuração sem fio](https://shizuku.rikka.app/guide/setup/) em uma rede confiável. O serviço precisa ser iniciado de novo após reiniciar o Android. Em **Configurar acesso**, autorize o oryX no Shizuku e leia o aviso de **Acessibilidade → Aplicativos instalados → oryX 0.2.5 • Controles**. Essas permissões são sensíveis. Conceda somente se confiar no aplicativo. Consulte a [orientação oficial do Android](https://support.google.com/android/answer/12623953?hl=pt-BR) se houver uma restrição.
+4. Para enviar toques, instale o [Shizuku](https://shizuku.rikka.app/download/) e siga o [guia de depuração sem fio](https://shizuku.rikka.app/guide/setup/) em uma rede confiável. O serviço precisa ser iniciado de novo após reiniciar o Android. Em **Configurar acesso**, autorize o oryX no Shizuku e leia o aviso de **Acessibilidade → Aplicativos instalados → oryX 0.2.6 • Controles**. Essas permissões são sensíveis. Conceda somente se confiar no aplicativo. Consulte a [orientação oficial do Android](https://support.google.com/android/answer/12623953?hl=pt-BR) se houver uma restrição.
 5. Em **Testar → Teste completo**, aguarde o painel e use F8. Experimente movimento, ataque e acessório. Esc encerra. Veja **Latência** na página inicial. Se não houver painel ou resposta, pare e confira as permissões.
 6. Escolha **Meus jogos**, selecione um jogo e toque em **Abrir jogo**. O painel começa pausado. Pressione F9, alinhe os botões por arraste e salve. Use F8 somente quando estiver na partida. Pause antes de abrir o chat, menus ou outras abas.
 
@@ -64,7 +64,7 @@ Para comparar, faça o mesmo teste completo por 30 segundos com as mesmas teclas
 
 ## Privacidade e desenvolvimento
 
-Sem permissão de internet no APK. O site do xCloud abre no navegador externo. Acessibilidade permite identificar janelas e filtrar eventos. O filtro de comandos é solicitado durante a sessão. O envio de toque via Shizuku verifica o UID do oryX e é direcionado ao UID do app selecionado ou do laboratório. Uma pausa libera contatos, inclusive as alternâncias. O Android pode reservar o mouse em mais de uma tela. Para desativar, use Esc, desligue o serviço de acessibilidade e revogue a autorização no Shizuku. Nenhum histórico de teclas, senha, texto digitado ou captura de tela é gravado. Os layouts ficam localmente, salvo exportação manual.
+Sem permissão de internet no APK. O site do xCloud abre no navegador externo. Acessibilidade permite identificar janelas e filtrar eventos. O filtro de comandos é solicitado durante a sessão. Se a janela não estiver disponível na lista de acessibilidade, o serviço do Shizuku pode consultar a tarefa em primeiro plano e devolver apenas a tela, o identificador e os limites quando o app corresponde ao selecionado. O envio de toque via Shizuku verifica o UID do oryX e é direcionado ao UID do app selecionado ou do laboratório. Uma pausa libera contatos, inclusive as alternâncias. O Android pode reservar o mouse em mais de uma tela. Para desativar, use Esc, desligue o serviço de acessibilidade e revogue a autorização no Shizuku. Nenhum histórico de teclas, senha, texto digitado ou captura de tela é gravado. Os layouts ficam localmente, salvo exportação manual.
 
 Use JDK 17, Android SDK 35, Build Tools 35.0.0 e Gradle 8.11.1. Abra esta pasta no Android Studio ou execute:
 

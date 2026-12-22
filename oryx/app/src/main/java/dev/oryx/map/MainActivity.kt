@@ -83,7 +83,7 @@ class MainActivity:Activity() {
         val logo=ImageView(this).apply {setImageResource(R.drawable.ic_oryx); background=shape(PANEL,11);clipToOutline=true}
         bar.put(logo,dp(39),dp(39))
         bar.put(label("oryX",25,WHITE,true).apply { letterSpacing=-.05f },WRAP,WRAP,gap=9)
-        bar.put(label("0.2.5",12,BLUSH,true),0,WRAP,1f,8)
+        bar.put(label("0.2.6",12,BLUSH,true),0,WRAP,1f,8)
         val access=label(if(enabled) "Conectado" else "Acessos",13,if(enabled) MINT else BLUSH,true)
         access.setPadding(dp(14),dp(11),dp(14),dp(11))
         access.tap(PANEL,20,BORDER){setup()}
@@ -155,10 +155,13 @@ class MainActivity:Activity() {
         }
         preview.put(box,h=dp(177),gap=14)
         if(MapperService.current?.sessionActive()==true){
-            preview.put(btn("Encerrar sessão anterior"){
+            val sessionActions=row()
+            sessionActions.put(btn("Procurar painel"){MapperService.current?.retryPanel()},0,dp(45),1.18f)
+            sessionActions.put(btn("Encerrar sessão"){
                 MapperService.current?.end()
                 render()
-            },gap=10)
+            },0,dp(45),1f,8)
+            preview.put(sessionActions,gap=10)
         }
         val actions=row()
         actions.put(btn("Testar"){testChoice()},0,dp(53),.78f)
@@ -257,7 +260,7 @@ class MainActivity:Activity() {
             }.onFailure { hint("Reabra o Shizuku e tente novamente.") }
         },gap=10)
         put(label("Acessibilidade",17,if(service)MINT else WHITE,true),gap=22)
-        note("Desative a versão anterior e escolha oryX 0.2.5 • Controles em Aplicativos instalados. O serviço identifica a janela ativa, mostra o editor e recebe comandos físicos. A permissão permite observar janelas. O app não salva textos, senhas ou imagens.")
+        note("Se tiver uma instalação antiga separada, desative o serviço dela. Escolha oryX 0.2.6 • Controles em Aplicativos instalados. O serviço identifica a janela ativa, mostra o editor e recebe comandos físicos. A permissão permite observar janelas. O app não salva textos, senhas ou imagens.")
         put(btn(if(service)"Gerenciar acessibilidade" else "Abrir acessibilidade",ok && !service){
             d.dismiss()
             runCatching{startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}.onFailure { hint("Abra Acessibilidade nos Ajustes do Android.") }
@@ -275,6 +278,16 @@ class MainActivity:Activity() {
         put(btn("Teste completo"){
             d.dismiss(); launch(true)
         },gap=9)
+    }
+    private fun attachOpen(){
+        val service=MapperService.current
+        if(service==null || !MapperService.allowed()){setup();return}
+        if(service.sessionActive())service.retryPanel()
+        else{
+            service.startSession(false,display?.displayId?:0){}
+            if(service.sessionActive())hint("Clique na janela de "+Profiles.title(this)+".")
+        }
+        render()
     }
     private fun launch(lab:Boolean) {
         val service=MapperService.current
@@ -296,10 +309,14 @@ class MainActivity:Activity() {
         }
         fun open(){
             hint("Aguarde o painel. F8 ativa ou pausa o mapeamento.")
-            MapperService.current?.startSession(lab,display?.displayId?:0){
+            val current=MapperService.current
+            if(current==null){setup();return}
+            current.startSession(lab,display?.displayId?:0){
                 if(!isFinishing && !isDestroyed && !isChangingConfigurations) {
-                    startActivity(intent,ActivityOptions.makeBasic().setLaunchDisplayId(display?.displayId?:0).toBundle())
-                } else service.end()
+                    runCatching {
+                        startActivity(intent,ActivityOptions.makeBasic().setLaunchDisplayId(display?.displayId?:0).toBundle())
+                    }.getOrElse { startActivity(intent) }
+                } else current.end()
             }
         }
         sheet("Antes de abrir o jogo"){d->
@@ -309,6 +326,7 @@ class MainActivity:Activity() {
             if(layout.invisible)note("Modo invisível. Você precisa do teclado para pausar com F8 ou encerrar com Esc.")
             note("Com o controle ativo, o mouse fica reservado ao oryX. Pressione F8 para liberar o cursor e usar os menus.")
             put(btn("Abrir e manter pausado",true){ d.dismiss(); open() },gap=16)
+            put(btn("Usar janela aberta"){d.dismiss();attachOpen()},gap=9)
             put(btn("Voltar"){d.dismiss()},gap=9)
         }
     }
@@ -455,12 +473,10 @@ class MainActivity:Activity() {
                         render()
                         sheet("Vincular ao Chrome"){
                             confirm->
-                            note("Deixe o jogo aberto no Chrome deste monitor. Depois de vincular, volte ao Chrome em até 2 minutos. O painel começa pausado. F8 libera o mouse para os menus. Encerre antes de trocar de aba ou digitar dados pessoais.")
+                            note("Deixe o jogo aberto no Chrome. Depois de vincular, clique na janela do Chrome no celular ou no monitor. O painel começa pausado. F8 libera o mouse para os menus. Encerre antes de trocar de aba ou digitar dados pessoais.")
                             put(btn("Vincular e aguardar",true){
                                 confirm.dismiss()
-                                MapperService.current?.startSession(false,c.display?.displayId?:0){}
-                                render()
-                                hint("Volte ao Chrome neste monitor.")
+                                attachOpen()
                             },gap=12)
                         }
                     }
@@ -566,7 +582,7 @@ class MainActivity:Activity() {
             },gap=7)
             put(btn("Acessos do Android"){setup()},gap=7)
             put(btn("Ajuda e atalhos"){help()},gap=7)
-            note("oryX 0.2.5 beta  ·  Android 14+\nConfigurações locais. Sem acesso à internet.")
+            note("oryX 0.2.6 beta  ·  Android 14+\nConfigurações locais. Sem acesso à internet.")
         }
     }
     private fun createNamed(prefix:String,m:ControlMap){

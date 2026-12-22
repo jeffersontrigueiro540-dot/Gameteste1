@@ -169,7 +169,7 @@ def main():
         shell("settings","put","secure","immersive_mode_confirmations","confirmed")
         time.sleep(6)
         print(adb("install","-g","testing/shizuku.apk"))
-        print(adb("install","testing/oryx-0.2.5-beta.apk"))
+        print(adb("install","testing/oryx-0.2.6-beta.apk"))
         shell("am","start","-W","-n","dev.oryx.map.v21/dev.oryx.map.MainActivity")
         time.sleep(1.4)
         check_activity("MainActivity")

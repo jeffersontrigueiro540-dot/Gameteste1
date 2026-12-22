@@ -46,18 +46,26 @@ jobs:
         run: gradle --no-daemon --console=plain :app:testBetaUnitTest :app:assembleBeta
       - name: Conferir assinatura
         run: |
-          cp app/build/outputs/apk/beta/app-beta.apk oryx-0.2.5-beta.apk
-          "${ANDROID_HOME}/build-tools/35.0.0/apksigner" verify --verbose oryx-0.2.5-beta.apk
-          sha256sum oryx-0.2.5-beta.apk > SHA256SUMS
+          cp app/build/outputs/apk/beta/app-beta.apk oryx-0.2.6-beta.apk
+          "${ANDROID_HOME}/build-tools/35.0.0/apksigner" verify --verbose oryx-0.2.6-beta.apk
+          sha256sum oryx-0.2.6-beta.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: oryx-android
           path: |
-            oryx/oryx-0.2.5-beta.apk
+            oryx/oryx-0.2.6-beta.apk
             oryx/SHA256SUMS
           if-no-files-found: error
 
   emulator:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 35
+            test: smoke
+          - api: 36
+            test: display
     needs: apk
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -81,16 +89,16 @@ jobs:
           curl --retry 3 -fsSL "$url" -o shizuku.apk
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: python3 oryx/ci/smoke.py
+          script: python3 oryx/ci/${{ matrix.test }}.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: teste-telas
+          name: teste-telas-${{ matrix.test }}
           path: testing/results
           retention-days: 3
 

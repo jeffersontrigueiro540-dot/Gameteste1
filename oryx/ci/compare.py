@@ -39,7 +39,7 @@ t.shell("settings","put","secure","immersive_mode_confirmations","confirmed")
 time.sleep(7)
 print(t.adb("install","-g","testing/shizuku.apk"))
 print(t.adb("install","previous/oryx-0.1.0-beta.apk"))
-print(t.adb("install","testing/oryx-0.2.5-beta.apk"))
+print(t.adb("install","testing/oryx-0.2.6-beta.apk"))
 t.shell("monkey","-p","moe.shizuku.privileged.api","1")
 time.sleep(3)
 for pkg in (old,new):

@@ -2,7 +2,6 @@ package dev.oryx.map
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
-import android.app.KeyguardManager
 import android.content.*
 import android.content.pm.PackageManager
 import android.graphics.PixelFormat
@@ -12,7 +11,6 @@ import android.hardware.input.InputManager
 import android.os.*
 import android.view.*
 import android.view.accessibility.AccessibilityEvent
-import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.*
 import rikka.shizuku.Shizuku
 
@@ -27,8 +25,7 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
     private val h=Handler(Looper.getMainLooper())
     private val devices by lazy { getSystemService(InputManager::class.java)!! }
     private val screens by lazy { getSystemService(DisplayManager::class.java)!! }
-    private val power by lazy { getSystemService(PowerManager::class.java)!! }
-    private val guard by lazy { getSystemService(KeyguardManager::class.java)!! }
+    private val finder by lazy { WindowFinder(this) }
     private var session:Link?=null
     private var panel:View?=null
     private var wm:WindowManager?=null
@@ -52,14 +49,23 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
     private var candidate:Target?=null
     private var stableAt=0L
     private val pauseKeys=mutableSetOf<Int>()
-    private val armTimeout=Runnable { if(session!=null && !seen) { end(); hint("Janela não encontrada. Abra o jogo em primeiro plano e tente de novo.") } }
+    private val armTimeout=Runnable {
+        if(session!=null && session?.api==null){
+            end()
+            hint("O Shizuku não respondeu. Confira se está iniciado.")
+        }
+    }
+    private val helpWaiting=Runnable {
+        if(session!=null && target==null && session?.api!=null) {
+            hint("Procurando a janela. Clique dentro do jogo ou use Procurar painel no oryX.")
+        }
+    }
     private val screenOff=object:BroadcastReceiver(){
         override fun onReceive(c:Context,intent:Intent) { end() }
     }
     private val dead=Shizuku.OnBinderDeadListener { h.post { if(session!=null) {
         end(); hint("O Shizuku parou. Abra o serviço novamente.")
     } } }
-    private data class Target(val id:Int,val display:Int,val box:Rect)
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -97,13 +103,15 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
 
     private inner class Link(val launchScreen:Int,val lab:Boolean,val pkg:String,val uid:Int,var launch:(()->Unit)?):ServiceConnection {
         val args=Shizuku.UserServiceArgs(ComponentName(this@MapperService,TouchBridge::class.java))
-            .processNameSuffix("touch").daemon(false).version(2)
+            .processNameSuffix("touch").daemon(false).version(3)
         var api:ITouch?=null
         override fun onServiceConnected(name:ComponentName,binder:IBinder) {
             h.post {
                 if(session!==this || !binder.pingBinder()) return@post
                 android.util.Log.d("oryX","Service ready")
                 api=ITouch.Stub.asInterface(binder)
+                h.removeCallbacks(armTimeout)
+                h.postDelayed(helpWaiting,9000)
                 val start=launch
                 launch=null
                 runCatching {
@@ -130,10 +138,11 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         val link=Link(launchScreen,lab,pkg,uid,launch)
         compact=false;fallback=false
         android.util.Log.d("oryX","Starting session")
+        finder.reset()
         session=link; seen=false; candidate=null
         Stats.clear()
         Stats.label=if(lab)"Teste completo" else Profiles.title(this)
-        h.postDelayed(armTimeout,if(pkg in Profiles.browsers)120000L else 20000L)
+        h.postDelayed(armTimeout,20000L)
         runCatching { Shizuku.bindUserService(link.args,link) }
             .onFailure { end(); hint("Não foi possível iniciar o serviço do Shizuku.") }
     }
@@ -157,46 +166,34 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         h.removeCallbacks(inspect); h.post(inspect)
         if(!h.hasCallbacks(guardTask)) h.postDelayed(guardTask,800)
     }
-    private var appWindowId=-1
     override fun onAccessibilityEvent(event:AccessibilityEvent?) {
-        if(session==null || event==null) return
-        if(event.eventType==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && event.windowId>=0){
-            if(event.packageName?.toString()==session?.pkg)appWindowId=event.windowId
-            else if(event.windowId==appWindowId)appWindowId=-1
-        }
+        val link=session?:return
+        if(event==null)return
+        finder.observe(event,link.pkg)
         if(event.eventType==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
             event.eventType==AccessibilityEvent.TYPE_WINDOWS_CHANGED) recheck()
     }
     private fun findWindow(lab:Boolean):Target? {
-        if(!power.isInteractive || guard.isDeviceLocked || lab && !BoardActivity.live) return null
-        val sets=windowsOnAllDisplays
-        val wanted=session?.pkg?:return null
-        for(i in 0 until sets.size()) {
-            val screen=sets.keyAt(i)
-            val expected=session?.launchScreen?:-1
-            if(expected>=0 && screen!=expected)continue
-            val list=sets.valueAt(i)
-            val win=if(capturing && target?.display==sets.keyAt(i)){
-                // The active capture layer may take keyboard focus. Never route
-                // to a different window underneath it, even within the same UID.
-                val first=list.firstOrNull{it.type==AccessibilityWindowInfo.TYPE_APPLICATION}?:return null
-                if(first.id!=target?.id || list.any{it.isFocused && it.type!=AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY && it.id!=first.id})return null
-                first
-            }else list.firstOrNull { it.type==AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused && (it.isActive || screen==expected && screen!=Display.DEFAULT_DISPLAY) } ?: continue
-            if(list.any{it.type==AccessibilityWindowInfo.TYPE_INPUT_METHOD}) return null
-            val sameWindow = target?.id==win.id && target?.display==sets.keyAt(i)
-            if(!sameWindow){
-                val root=win.getRoot(0)?:rootInActiveWindow?.takeIf{it.windowId==win.id}
-                if(root!=null){
-                    if(root.packageName?.toString()!=wanted)continue
-                }else if(appWindowId!=win.id || win.id<0)continue
-            }
-            val box=Rect()
-            win.getBoundsInScreen(box)
-            if(box.width()<100 || box.height()<100 || box.left<0 || box.top<0) return null
-            return Target(win.id,sets.keyAt(i),box)
+        val link=session?:return null
+        return finder.find(link.pkg,link.uid,link.launchScreen,lab,target,capturing,link.api?:return null)
+    }
+    /** Retry a pending or paused association in place. No game restart and no
+     * activation until the target is verified and the user explicitly opts in. */
+    fun retryPanel(){
+        val link=session?:return
+        if(link.api==null){hint("Aguardando o Shizuku.");return}
+        if(link.pkg!=Profiles.game(this) || link.lab){
+            hint("Encerre a sessão anterior antes de trocar de jogo.")
+            return
         }
-        return null
+        suspendWindow()
+        finder.reset()
+        fallback=false
+        compact=false
+        candidate=null
+        listen(true,false,false)
+        recheck()
+        hint("Clique na janela de "+Profiles.title(this)+". O painel volta pausado.")
     }
     // Keep only the association with the selected game while another app has focus.
     // No key filter, overlay, pointer capture or pending contacts while suspended.
@@ -215,13 +212,15 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         val link=session?:return
         if(link.api==null) return
         val found=runCatching{findWindow(link.lab)}.getOrNull()
-        if(link.pkg in Profiles.browsers && !seen)android.util.Log.d("oryX","Browser window detected="+(found!=null)+" event="+(appWindowId>=0))
         if(found==null) {
             candidate=null
             if(seen) suspendWindow()
             return
         }
-        if(found==target) return
+        if(found==target) {
+            if((!active || !map.invisible) && panel?.isAttachedToWindow!=true)showPanel(false)
+            return
+        }
         // During launch Android can briefly expose the old window, a splash
         // screen or a rotated display. This delay applies only to setup.
         if(target==null) {
@@ -237,7 +236,9 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         if(target==null)fallback=false
         pause(); removePanel()
         target=found
+        android.util.Log.d("oryX","Panel display="+found.display+" launch="+link.launchScreen+" task="+(found.id<0))
         seen=true
+        h.removeCallbacks(helpWaiting)
         h.removeCallbacks(armTimeout)
         if(Profiles.game(this)!=link.pkg && !link.lab){end();return}
         profile=Profiles.selected(this)
@@ -298,7 +299,7 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         val display=screens.getDisplay(win.display)?:return false
         val type=WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
         try{
-            val c=createDisplayContext(display).createWindowContext(type,null)
+            val c=createWindowContext(display,type,null)
             val manager=c.getSystemService(WindowManager::class.java)!!
             lateinit var v:PlayLayer
             v=PlayLayer(c,map,hide,pipe){
@@ -364,7 +365,7 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
         if(active && map.invisible && !edit)return
         val type=WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
         try {
-            val c=createDisplayContext(display).createWindowContext(type,null)
+            val c=createWindowContext(display,type,null)
             val manager=c.getSystemService(WindowManager::class.java)!!
             val part=if(edit) {
                 OverlayEditor(c,profile){ saved ->
@@ -401,9 +402,14 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
             lp.gravity=Gravity.LEFT or Gravity.TOP
             if(!edit) part.measure(View.MeasureSpec.makeMeasureSpec(box.width(),View.MeasureSpec.AT_MOST),
                 View.MeasureSpec.makeMeasureSpec(box.height(),View.MeasureSpec.AT_MOST))
-            lp.x=if(edit) box.left else box.centerX()-part.measuredWidth/2
+            lp.x=if(edit) box.left else maxOf(box.left,box.centerX()-part.measuredWidth/2)
             lp.title="oryX - Painel"
-            lp.y=box.top+if(edit) 0 else if(session?.pkg.orEmpty() in Profiles.browsers)c.dp(68) else c.dp(7)
+            val inset=when{
+                session?.pkg.orEmpty() in Profiles.browsers->68
+                win.display!=Display.DEFAULT_DISPLAY || profile==Profiles.DEX->44
+                else->7
+            }
+            lp.y=if(edit)box.top else (box.top+c.dp(inset)).coerceAtMost(maxOf(box.top,box.bottom-part.measuredHeight))
             wm=manager
             panel=part
             manager.addView(part,lp)
@@ -477,7 +483,8 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
     fun end() {
         android.util.Log.d("oryX","Session stopped")
         val link=session
-        appWindowId=-1
+        finder.reset()
+        h.removeCallbacks(helpWaiting)
         session=null
         candidate=null
         seen=false
