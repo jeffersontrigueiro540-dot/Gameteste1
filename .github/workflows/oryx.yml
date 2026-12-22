@@ -9,7 +9,7 @@ permissions:
   actions: read
 concurrency:
   group: oryx-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[assinatura]') }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   signer:
     if: contains(github.event.head_commit.message, '[assinatura]')

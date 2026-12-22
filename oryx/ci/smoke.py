@@ -45,7 +45,7 @@ def coords(label):
             time.sleep(1)
             continue
         for n in root.iter():
-            if n.get("text","")==label:
+            if n.get("text","").split()==label.split():
                 l,t,r,b=map(int,re.findall(r"\d+",n.get("bounds")))
                 return ((l+r)//2,(t+b)//2)
         if label in {"Criar perfil FPS","Latência","Refazer"} and retry in (1,3):

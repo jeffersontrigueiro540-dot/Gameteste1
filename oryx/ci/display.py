@@ -19,9 +19,13 @@ def fixture():
     sp.check_call([bin/"aapt2","link","--manifest",manifest,"-I",home/"platforms/android-35/android.jar","-o",d/"test.apk"])
     sp.check_call(["keytool","-genkeypair","-keystore",d/"test.jks","-alias","test","-keyalg","RSA","-storepass","android","-keypass","android","-dname","CN=Disposable CI"])
     sp.check_call([bin/"apksigner","sign","--ks",d/"test.jks","--ks-pass","pass:android",d/"test.apk"])
-    print(adb("install",d/"test.apk"))
+    print(adb("install","--no-incremental",d/"test.apk"))
 def start(app,screen):
-    print(shell("am","start","-W","--display",screen,"-a","android.intent.action.MAIN","-c","android.intent.category.LAUNCHER","-p",app))
+    component=app+("/dev.oryx.map.MainActivity" if app==pkg else "/android.app.Activity")
+    options=["--display",str(screen)] if screen else []
+    result=sp.run(["adb","shell","am","start","-W",*options,"-n",component],stdout=sp.PIPE,stderr=sp.STDOUT,timeout=45)
+    print(result.stdout.decode(),flush=True)
+    result.check_returncode()
 def panels():
     data=shell("dumpsys","window","windows")
     return [int(s) for s in re.findall(r'Window #\d+ Window\{[^\n]*oryX - Painel[^\n]*\n[^\n]*?mDisplayId=(\d+)',data)]
@@ -34,6 +38,7 @@ def verify(screen):
     print("Painéis:",panels(), "esperado:",screen)
     assert panels()==[screen]
 def main():
+    time.sleep(5)
     fixture()
     shell("settings","put","secure","immersive_mode_confirmations","confirmed")
     print(adb("install","-g",d/"shizuku.apk"))
@@ -47,10 +52,12 @@ def main():
     shell("settings","put","secure","accessibility_enabled","1")
     start(pkg,0)
     time.sleep(3)
+    shot("home")
     click("Samsung DeX")
     click("Meus jogos")
     click("+ Adicionar jogo")
     click("Arena CI\n"+sample)
+    shot("selected")
     click("Abrir jogo")
     click("Usar janela aberta")
     time.sleep(3)
@@ -79,6 +86,7 @@ try:
 finally:
     shot("end")
     print(shell("logcat","-d","-s","oryX:D","AndroidRuntime:E")[-1800:])
+    (out/"apps.log").write_text(shell("logcat","-d","-t","600","-s","oryX:D","ActivityTaskManager:I","AndroidRuntime:E","WindowManager:I","Shizuku:D"))
     windows=shell("dumpsys","window","windows")
     (out/"windows.txt").write_text(windows)
     (out/"accessibility.txt").write_text(shell("dumpsys","accessibility"))
