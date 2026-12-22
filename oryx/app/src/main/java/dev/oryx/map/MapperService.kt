@@ -63,22 +63,30 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        // Android can reconnect accessibility while an existing link is alive.
+        if(current===this && session!=null){
+            suspendWindow()
+            listen(true,false,false)
+            recheck()
+            return
+        }
         current=this
         devices.registerInputDeviceListener(this,h)
         registerReceiver(screenOff,IntentFilter(Intent.ACTION_SCREEN_OFF),Context.RECEIVER_NOT_EXPORTED)
         Shizuku.addBinderDeadListener(dead)
-        listen(false,false,false)
+        listen(session!=null,false,false)
+        if(session!=null)recheck()
     }
 
     private fun listen(windows:Boolean,keys:Boolean,pointer:Boolean) {
-        val info=serviceInfo ?: return
+        val info=serviceInfo ?: AccessibilityServiceInfo().apply {feedbackType=AccessibilityServiceInfo.FEEDBACK_GENERIC}
         val flags=AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         var wanted=info.flags and flags.inv()
         if(windows) wanted=wanted or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         if(keys) wanted=wanted or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
         val sources=if(pointer) InputDevice.SOURCE_MOUSE else 0
-        val events=if(windows) AccessibilityEvent.TYPE_WINDOWS_CHANGED or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED else 0
-        if(info.motionEventSources!=sources || info.flags!=wanted || info.eventTypes!=events) {
+        val events=if(windows) AccessibilityEvent.TYPE_WINDOWS_CHANGED or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED else AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        run {
             info.flags=wanted
             info.eventTypes=events
             info.motionEventSources=sources
@@ -135,6 +143,11 @@ class MapperService:AccessibilityService(), InputManager.InputDeviceListener {
     private val guardTask=object:Runnable {
         override fun run() {
             if(session==null) return
+            val info=serviceInfo
+            if(info==null || info.eventTypes and AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED==0 ||
+                info.flags and AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS==0){
+                listen(true,target!=null && !(capturing && map.fast),mouse)
+            }
             refresh()
             if(session!=null) h.postDelayed(this,800)
         }

@@ -83,7 +83,7 @@ class MainActivity:Activity() {
         val logo=ImageView(this).apply {setImageResource(R.drawable.ic_oryx); background=shape(PANEL,11);clipToOutline=true}
         bar.put(logo,dp(39),dp(39))
         bar.put(label("oryX",25,WHITE,true).apply { letterSpacing=-.05f },WRAP,WRAP,gap=9)
-        bar.put(label("0.2.3",12,BLUSH,true),0,WRAP,1f,8)
+        bar.put(label("0.2.4",12,BLUSH,true),0,WRAP,1f,8)
         val access=label(if(enabled) "Conectado" else "Acessos",13,if(enabled) MINT else BLUSH,true)
         access.setPadding(dp(14),dp(11),dp(14),dp(11))
         access.tap(PANEL,20,BORDER){setup()}
@@ -257,7 +257,7 @@ class MainActivity:Activity() {
             }.onFailure { hint("Reabra o Shizuku e tente novamente.") }
         },gap=10)
         put(label("Acessibilidade",17,if(service)MINT else WHITE,true),gap=22)
-        note("Desative a versão anterior e escolha oryX 0.2.3 • Controles em Aplicativos instalados. O serviço identifica a janela ativa, mostra o editor e recebe comandos físicos. A permissão permite observar janelas. O app não salva textos, senhas ou imagens.")
+        note("Desative a versão anterior e escolha oryX 0.2.4 • Controles em Aplicativos instalados. O serviço identifica a janela ativa, mostra o editor e recebe comandos físicos. A permissão permite observar janelas. O app não salva textos, senhas ou imagens.")
         put(btn(if(service)"Gerenciar acessibilidade" else "Abrir acessibilidade",ok && !service){
             d.dismiss()
             runCatching{startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}.onFailure { hint("Abra Acessibilidade nos Ajustes do Android.") }
@@ -566,7 +566,7 @@ class MainActivity:Activity() {
             },gap=7)
             put(btn("Acessos do Android"){setup()},gap=7)
             put(btn("Ajuda e atalhos"){help()},gap=7)
-            note("oryX 0.2.3 beta  ·  Android 14+\nConfigurações locais. Sem acesso à internet.")
+            note("oryX 0.2.4 beta  ·  Android 14+\nConfigurações locais. Sem acesso à internet.")
         }
     }
     private fun createNamed(prefix:String,m:ControlMap){
